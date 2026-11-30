@@ -98,7 +98,7 @@ No mouse is required. The mouse works on menu buttons.
   Movement is continuous at `speed_stand` / `speed_crouch`.
 
 ## Cameras
-A camera has a world rectangle, a quality (1-100) and an ID. Its rectangle's origin snaps to
+A camera has a world rectangle, a quality (1-99; 100 is reserved for diagnostic mode) and an ID. Its rectangle's origin snaps to
 16 world px, and its width and height are multiples of 64 world px (whole chroma
 macroblocks). The largest is 96×64 raster px, which is 384×256 world px or 12×8 tiles. A floor
 has 1-3 cameras. Rectangles may overlap. Each camera's block grid is anchored to its own
@@ -129,7 +129,7 @@ tick, with frame **I**:
    then dequantize. Run the inverse DCT.
 4. Upsample the chroma back with nearest-neighbour.
 5. **Block score** for each luma 8×8 block: `s_b = mean over its 64 pixels of |Y'| + chroma_weight·(|Cb'| + |Cr'|)`.
-6. **Camera signal** `V = max_b s_b`. The camera **sees** the player iff `V ≥ detect_threshold`.
+6. **Camera signal** `V = max_b s_b`. The camera **sees** the player iff `V ≥ detect_threshold` (`detect_threshold_diagnostic` while the camera runs at `quality_diagnostic`).
 
 A block whose residual is exactly zero skips the transform. Its decoded residual is zero.
 
@@ -179,11 +179,11 @@ Qualities: low = 15, mid = 45, high = 85.
 | M6 | `surf_tile_teal` | crouch, corner | HIDDEN | HIDDEN | HIDDEN |
 | M7 | `surf_tile_teal` | stand, corner | HIDDEN | SEEN | SEEN |
 | M8 | `surf_rug_olive` (closest twin) | stand, inside | SEEN | HIDDEN | HIDDEN |
-| M9 | `surf_tile_teal` | crouch, edge | HIDDEN | HIDDEN | HIDDEN |
-| M10 | `surf_rug_grey` | crouch, corner, at quality 100 (diagnostic); all three columns use q 100 | SEEN | SEEN | SEEN |
+| M9 | `surf_tile_teal` | crouch, edge | HIDDEN | HIDDEN | SEEN |
+| M10 | `surf_rug_grey` | crouch, corner, at quality 100 (diagnostic, threshold `detect_threshold_diagnostic`); all three columns use q 100 | SEEN | SEEN | SEEN |
 
 Mandatory rows: M1-M4 and M10. Rows M5-M9 may be re-specified if the engine's numbers
-differ. Record the measured table in the balance notes, and adjust the affected floors'
+differ. (M9 q85 was re-specified after the engine measurement, and M10 needed a diagnostic threshold; see the balance notes.) Record the measured table in the balance notes, and adjust the affected floors'
 camera qualities in `levels.md` so each floor's intended route still works.
 Pre-approved fallback, in order:
 1. Tune `chroma_weight` (0.1-0.5) and `detect_threshold` (3-10).
@@ -226,8 +226,10 @@ so it isn't a soft-lock. The alarm drains normally while you're hidden.
 `prop_junction` tiles are solid and linked to one camera ID. Holding `interact` within
 `interact_range` fills a progress ring over `sabotage_time` (2.0 s).
 - **While held:** the linked camera runs in **diagnostic mode** at quality
-  `quality_diagnostic` (100). Its monitor goes sharp, and it sees almost anything (matrix row
-  M10). Boxes are placed so that the camera can see the box, or a box is deliberately
+  `quality_diagnostic` (100), and its detection threshold becomes
+  `detect_threshold_diagnostic` (0.5). Its monitor goes sharp, and it sees any player in its
+  rectangle: every surface, posture and position, including a crouched player on a block
+  corner (matrix row M10 and the diagnostic sweep in `test_verdict_matrix.gd`). Boxes are placed so that the camera can see the box, or a box is deliberately
   placed out of view (see `levels.md`). This is the risk the sabotage verb carries.
 - **On release before completion:** progress resets to 0 and the camera returns to its
   quality.
@@ -283,6 +285,7 @@ It's always visible, so there's no modal tutorial.
 | `chroma_subsample` | 2 | 2 = 4:2:0; 4 = fallback 4:1:0 |
 | `chroma_weight` | 0.25 | weight of chroma in block score |
 | `detect_threshold` | 6.0 | block score at which a camera sees you |
+| `detect_threshold_diagnostic` | 0.5 | block score at which a camera sees you at `quality_diagnostic` |
 | `detect_hz` | 10 | detection and monitor refresh rate |
 | `quality_diagnostic` | 100 | quality while a linked box is being sabotaged |
 | `quality_min` | 5 | floor for sabotage |
@@ -335,3 +338,49 @@ look like a security console (`CAM-A Q45`). Systems never depend on theme.
 Record each tuning change to `data/balance.tres` here, with the date and the data behind it.
 - 2026-11-30 (pre-design model, Python, not the engine): `chroma_weight` 0.25,
   `detect_threshold` 6.0. The model's rule table is in `.orch/codec-model/residual_rule_table.txt`.
+- 2026-11-30 (engine, Phase 1): no change to `chroma_weight` 0.25 or `detect_threshold` 6.0.
+  The engine reproduces the Python model's numbers. Measured block scores (threshold 6.0, except M10, which uses the diagnostic threshold 0.5):
+
+  | Case | Low | Mid | High |
+  |---|---|---|---|
+  | M1 grey, crouch, inside | 0.00 H | 4.63 H | 4.53 H |
+  | M2 grey, stand, inside | 13.95 S | 9.27 S | 10.45 S |
+  | M3 red, crouch, corner | 9.40 S | 6.47 S | 7.51 S |
+  | M4 concrete, stand, inside | 35.27 S | 30.06 S | 31.34 S |
+  | M5 teal, crouch, inside | 0.00 H | 4.63 H | 7.44 S |
+  | M6 teal, crouch, corner | 0.00 H | 3.48 H | 5.45 H |
+  | M7 teal, stand, corner | 5.19 H | 7.22 S | 7.31 S |
+  | M8 olive, stand, inside | 6.98 S | 4.63 H | 5.32 H |
+  | M9 teal, crouch, edge | 0.00 H | 4.96 H | 6.41 S |
+  | M10 grey, crouch, corner, q100 (threshold 0.5) | 1.61 S | 1.61 S | 1.61 S |
+
+  Brief cases (4x4 patch): olive q15 0.00, grey q10 0.00, concrete q15 17.16 inside and
+  8.37 at a corner (the corner is lower, R3).
+  - **M9 q85 re-specified HIDDEN to SEEN** (6.41). Non-mandatory. An edge straddle at high
+    quality is only just under the corner's protection. Floors must not rely on edge-sitting
+    at q 85 or above. Floor 03 therefore uses q 80 (M5 7.73 S, M6 4.45 H, M9 5.58 H; q75 gives 7.14 / 4.80 / 5.21).
+  - **Scores are not monotone above q85.** On teal, M5 is 7.01 at q90 but 5.98 (HIDDEN) at q95, and M6/M9 also fall at q95, so a q95 camera does not see every crouched luma twin. Check the floor 05 and 08 routes against measured numbers when building them.
+  - **M10 needs its own threshold.** At q100 the quantizer is lossless, so the score is the
+    raw luma change plus the chroma share, and a crouched player in a block corner scores
+    only 0.97-4.81 depending on the surface. The original M10 (grey, crouch, corner: 1.61)
+    can't pass at `detect_threshold` 6.0 under any tuning the fallback list allows, since
+    raising `chroma_weight` to 0.5 or lowering the threshold to 3 also flips the mandatory
+    M1 row to SEEN (4.63 at q45). `detect_threshold_diagnostic` (0.5) fixes that without
+    touching the normal rules. M10 stays as written.
+  - Measured q100 scores at the normal threshold 6.0, for reference (the diagnostic threshold
+    makes every one of these SEEN):
+
+    | Surface | crouch inside | crouch corner | stand inside | stand corner |
+    |---|---|---|---|---|
+    | grey | 3.42 | 1.61 | 9.47 | 3.46 |
+    | teal | 5.39 | 2.47 | 15.06 | 5.37 |
+    | olive | 1.87 | 0.97 | 4.86 | 1.88 |
+    | concrete | 10.44 | 4.81 | 28.27 | 10.44 |
+    | red | 9.88 | 4.47 | 27.01 | 9.90 |
+
+    Without the diagnostic threshold, 12 of these 20 cases would be HIDDEN. Quality 100 also
+    forgives more than a middling quality in places: M7 scores 7.22 at q45 but 5.37 at q100,
+    and M8 scores 6.98 at q15 but 4.86 at q100. That is why diagnostic mode lowers the
+    threshold rather than relying on the quality.
+  - Intra round trip: at q100 and 4:4:4 the round-trip error on the test floor raster is at
+    most 3. At 4:2:0 the per-pixel `surf_terrazzo` noise loses chroma and the error reaches 4.

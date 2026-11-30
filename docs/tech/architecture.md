@@ -30,7 +30,7 @@ scripts/
     surfaces.gd               # Surfaces: pattern colour at a raster coordinate; catalog colours
     rasterizer.gd             # Rasterizer: camera rect → RGB raster (background / with player)
     codec.gd                  # Codec: YCbCr, DCT, quant tables, residual and intra coding
-    camera_feed.gd            # CameraFeed: per-camera caches, scores, signal, display image data
+    codec_feed.gd            # CodecFeed: per-camera caches, scores, signal, display image data
     guard_sim.gd              # GuardSim: patrol, respond, investigate
     pathfinder.gd             # Pathfinder: A* on 4-connected tiles
     sim_input.gd              # SimInput: move, crouch, interact_held, interact_pressed, restart
@@ -78,7 +78,7 @@ tools/
  Input / bots ──► SimInput ──► FloorSim.step(input, dt=1/60)            (node-free, deterministic)
                                  │  move player vs FloorGrid walls
                                  │  every 6th tick (detect_hz=10):
-                                 │     for each CameraFeed: Rasterizer → frame I
+                                 │     for each CodecFeed: Rasterizer → frame I
                                  │       Codec.encode_residual(I - B) → decoded residual
                                  │       block scores → signal V → seen?
                                  │  alarm, alerts → GuardSim, sabotage, hide, exit, fail
@@ -87,14 +87,14 @@ tools/
                                  │
          ┌───────────────────────┼─────────────────────────┐
      WorldView              MonitorPanel                 Hud / Sfx
-  (reads state)   (reads CameraFeed.display_rgb,    (reads alarm, events)
+  (reads state)   (reads CodecFeed.display_rgb,    (reads alarm, events)
                    block_scores; uploads texture)
 ```
 - `FloorSim` and everything in `scripts/sim/` extend `RefCounted`. They never touch nodes,
   `Input`, `Time`, `OS`, randomness or the scene tree. Given the same `FloorDef`, `Balance`
   and `SimInput` sequence, every run produces identical state. Bots and tests drive the
   sim directly, with no scene.
-- **Detection comes only from `CameraFeed`'s decoded residual.** No code anywhere may
+- **Detection comes only from `CodecFeed`'s decoded residual.** No code anywhere may
   compute "is the player visible" from colour distance, surface IDs or geometry. The single
   exception is a camera rectangle not overlapping a visible player, which is V = 0 by
   definition: there's nothing to encode.
@@ -110,6 +110,7 @@ class_name Balance extends Resource
 @export var chroma_subsample: int = 2
 @export var chroma_weight: float = 0.25
 @export var detect_threshold: float = 6.0
+@export var detect_threshold_diagnostic: float = 0.5
 @export var detect_hz: int = 10
 @export var quality_diagnostic: int = 100
 @export var quality_min: int = 5
@@ -163,18 +164,18 @@ Gameplay code never uses literals for these. Tests may construct a `Balance` wit
 - JSON files aren't Godot resources. The export preset must include `data/floors/*.json`
   in `include_filter`.
 
-## Codec (`codec.gd`, `camera_feed.gd`)
+## Codec (`codec.gd`, `codec_feed.gd`)
 - Planes are `PackedFloat32Array`. Raster sizes are multiples of 16 (chroma macroblocks at
   4:2:0) or of `8·chroma_subsample` in general.
 - `Codec.quant_table(base: PackedInt32Array, quality: int) -> PackedFloat32Array`: the IJG
   scaling exactly as in the GDD. Cached per (table, quality).
 - A precomputed 8×8 cosine matrix gives a separable DCT (row pass, column pass). Rounding is
   `roundf` (half away from zero).
-- `CameraFeed`:
+- `CodecFeed` (not `CameraFeed`, which is a native Godot class):
   - `rebuild_background(quality)`: rasterizes B and caches YCbCr(B). Intra-encodes B
     (level shift -128, same tables) into `bg_jpeg_ycc` and `bg_jpeg_rgb`. Runs on floor load
     and on quality change, including entering and leaving diagnostic mode.
-  - `update(player_rect_world, visible) -> void`: computes the residual only within the
+  - `update(player_raster: Rect2i, visible: bool) -> void` (the player's square in world raster coordinates; `Rasterizer.square_raster_rect` builds it): computes the residual only within the
     player's bounding box expanded to chroma macroblock bounds. Skips all-zero blocks.
     Writes the decoded residual into a dirty region. Computes `block_scores`
     (`PackedFloat32Array`, one per luma block; blocks outside the dirty region are 0), `V`,
@@ -187,6 +188,10 @@ Gameplay code never uses literals for these. Tests may construct a `Balance` wit
   ≤ 6 ms worst per camera for a standing player anywhere in the rect. If it's over budget,
   the levers in order: specialised 8-point DCT (AAN-style factorization), `detect_hz` 10→5.
   Record the decision here.
+  - **Measured (2026-11-30, `scripts/tools/bench_codec.gd`, headless):** background rebuild
+    24.7 ms per 96×64 camera. `update()` for a standing player swept across the whole
+    rectangle at q15/45/85: 0.72 ms average and 1.96 ms worst on `surf_concrete`, 0.62 ms
+    average and 1.78 ms worst on `surf_carpet_red`. Within budget; no lever needed.
 
 ## Sim details
 - Fixed step: `floor_scene.gd` steps the sim in `_physics_process` at 60 ticks/s. Detection

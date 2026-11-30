@@ -15,6 +15,15 @@ var outcome: Outcome = Outcome.RUNNING
 ## Player centre in world px.
 var pos: Vector2 = Vector2.ZERO
 var crouched: bool = false
+## A hidden player is not part of any camera frame.
+var hidden: bool = false
+var feeds: Array[CodecFeed] = []
+var alarm: float = 0.0
+var peak_alarm: float = 0.0
+
+var _seen_ticks: PackedInt32Array = PackedInt32Array()
+var _since_alert_ticks: PackedInt32Array = PackedInt32Array()
+var _unseen_ticks: int = 1 << 30
 
 
 func _init(floor_def: FloorDef, floor_balance: Balance) -> void:
@@ -22,6 +31,10 @@ func _init(floor_def: FloorDef, floor_balance: Balance) -> void:
 	balance = floor_balance
 	grid = FloorGrid.from_def(def)
 	pos = FloorGrid.tile_center(grid.spawn_tile)
+	for camera in def.cameras:
+		feeds.append(CodecFeed.new(camera, grid, balance))
+	_seen_ticks.resize(feeds.size())
+	_since_alert_ticks.resize(feeds.size())
 
 
 func time_seconds() -> float:
@@ -39,8 +52,112 @@ func step(input: SimInput) -> Array[SimEvent]:
 		return events
 	_update_posture(input.crouch)
 	_move(input.move)
+	if tick % _detect_period() == 0:
+		_detect(events)
+	_update_alarm(events)
 	tick += 1
 	return events
+
+
+func _detect_period() -> int:
+	return maxi(1, roundi(60.0 / balance.detect_hz))
+
+
+func _ticks(seconds: float) -> int:
+	return roundi(seconds * 60.0)
+
+
+func seeing_count() -> int:
+	var count := 0
+	for feed in feeds:
+		if feed.signal_value >= feed.threshold():
+			count += 1
+	return count
+
+
+func is_seen_by(feed: CodecFeed) -> bool:
+	return feed.signal_value >= feed.threshold()
+
+
+## Runs every camera's codec on the current frame and records who sees the player.
+func _detect(events: Array[SimEvent]) -> void:
+	var rect := Rasterizer.square_raster_rect(pos, player_half(), balance.raster_scale)
+	for i in feeds.size():
+		var feed := feeds[i]
+		feed.update(rect, not hidden)
+		if is_seen_by(feed):
+			var event := SimEvent.new()
+			event.type = SimEvent.Type.SEEN_TICK
+			event.camera_id = feed.id
+			event.value = feed.signal_value
+			events.append(event)
+		else:
+			_seen_ticks[i] = 0
+
+
+func _update_alarm(events: Array[SimEvent]) -> void:
+	var seeing := 0
+	for i in feeds.size():
+		if is_seen_by(feeds[i]):
+			seeing += 1
+			_seen_ticks[i] += 1
+			_since_alert_ticks[i] += 1
+			if _seen_ticks[i] == _ticks(balance.alert_after) \
+					or (_seen_ticks[i] > _ticks(balance.alert_after)
+					and _since_alert_ticks[i] >= _ticks(balance.alert_repeat)):
+				_since_alert_ticks[i] = 0
+				events.append(_alert_event(feeds[i]))
+		else:
+			_since_alert_ticks[i] = 0
+	if seeing > 0:
+		_unseen_ticks = 0
+		alarm += balance.alarm_fill * seeing * DT
+	else:
+		_unseen_ticks += 1
+		if _unseen_ticks > _ticks(balance.alarm_drain_delay):
+			alarm = maxf(0.0, alarm - balance.alarm_drain * DT)
+	peak_alarm = maxf(peak_alarm, alarm)
+	if alarm >= balance.alarm_max:
+		alarm = balance.alarm_max
+		outcome = Outcome.FAILED_ALARM
+		events.append(_failed_event(_strongest_feed()))
+
+
+func _alert_event(feed: CodecFeed) -> SimEvent:
+	var event := SimEvent.new()
+	event.type = SimEvent.Type.ALERT
+	event.camera_id = feed.id
+	event.point = block_center(feed, feed.max_block)
+	event.block_rect = block_world_rect(feed, feed.max_block)
+	return event
+
+
+func _failed_event(feed: CodecFeed) -> SimEvent:
+	var event := SimEvent.new()
+	event.type = SimEvent.Type.FAILED
+	event.reason = "alarm"
+	if feed != null:
+		event.camera_id = feed.id
+		event.block_rect = block_world_rect(feed, feed.max_block)
+	return event
+
+
+func _strongest_feed() -> CodecFeed:
+	var best: CodecFeed = null
+	for feed in feeds:
+		if best == null or feed.signal_value > best.signal_value:
+			best = feed
+	return best
+
+
+## World-pixel rectangle of a camera-local luma block.
+func block_world_rect(feed: CodecFeed, block: Vector2i) -> Rect2i:
+	var s := balance.raster_scale
+	return Rect2i((feed.origin.x + block.x * 8) * s, (feed.origin.y + block.y * 8) * s, 8 * s, 8 * s)
+
+
+func block_center(feed: CodecFeed, block: Vector2i) -> Vector2:
+	return Vector2(block_world_rect(feed, block).get_center())
 
 
 func _update_posture(want_crouch: bool) -> void:

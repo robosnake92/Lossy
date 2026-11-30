@@ -63,16 +63,15 @@ need to read. The windows above are tunable proxies.
 
 ## `floor_03_mosaic`: Mosaic
 - **Purpose:** R3. Corners and edges hide you where block centres don't.
-- **Layout:** about 20×12. `cam_a` (q 85) covers a 12×8 hall floored with `surf_tile_teal`.
+- **Layout:** about 20×12. `cam_a` (q 80) covers a 12×8 hall floored with `surf_tile_teal`.
   The camera grid is offset half a tile from the tile grid, so block lines are visible on the
-  floor. Crouched in a block centre you're seen (M5 high). Crouched on a corner or edge
+  floor. Crouched in a block centre you're seen (M5, 7.73 at q 80). Crouched on a corner or edge
   you're hidden (M6, M9). The route follows block lines.
 - **Hints:** "Each square on the floor is one block the camera sends." /
   "Split yourself across the lines. Small pieces get thrown away."
-- **Fallback (pre-approved):** if M9 (edge) measures SEEN, lower `cam_a` to the highest
-  quality where M9 holds and re-check M5. If no quality separates corner from centre, the
-  floor teaches R4 instead: two halls, one at q 85 that you must go around and one at q 30
-  you can cross crouched. Update this section.
+- **Fallback (applied):** M9 (edge) measured SEEN at q 85, so `cam_a` was lowered to q 80, one
+  step below q 81, the last quality where M9 holds with M5 still SEEN, for margin. If no quality had separated corner from centre, the
+  floor would teach R4 instead: two halls, one at q 85 to go around and one at q 30 to cross crouched.
 
 ## `floor_04_archive`: Archive
 - **Purpose:** hiding spots and guards. Getting seen briefly sends a guard to the block.
@@ -88,11 +87,11 @@ need to read. The windows above are tunable proxies.
   grey-rug tile.
 
 ## `floor_05_server`: Server Room
-- **Purpose:** sabotage, and R4. A q 95 camera sees everything until you drag it down.
+- **Purpose:** sabotage, and R4. A q 95 camera sees most things until you drag it down (crouched luma twins can slip past it; check the route against measured scores).
 - **Layout:** about 22×14. `cam_a` starts at q 95 and covers the server hall (12×8) between
   you and the exit, floored in `surf_tile_teal` and `surf_rug_grey`. `jbox_1` (→ `cam_a`) is
   outside the rectangle: an easy first sabotage to q 65. `jbox_2` (→ `cam_a`) can
-  only be worked from a tile inside the rectangle. Diagnostic mode (M10) sees you for the
+  only be worked from a tile inside the rectangle. Diagnostic mode (M10: threshold 0.5 at q100, so every posture on every surface is seen) sees you for the
   full 2 s, which costs about 40 alarm and raises an alert that sends `guard_1`. So you
   arrive with the alarm low, finish the box, then hide in the locker 2-3 tiles away while the
   guard investigates and the alarm drains. At q 35, crouching on teal hides you (M5).

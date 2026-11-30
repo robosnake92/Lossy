@@ -6,6 +6,7 @@ extends Resource
 @export var chroma_subsample: int = 2
 @export var chroma_weight: float = 0.25
 @export var detect_threshold: float = 6.0
+@export var detect_threshold_diagnostic: float = 0.5
 @export var detect_hz: int = 10
 @export var quality_diagnostic: int = 100
 @export var quality_min: int = 5

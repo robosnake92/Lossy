@@ -8,6 +8,7 @@ raster_scale = 4
 chroma_subsample = 2
 chroma_weight = 0.25
 detect_threshold = 6.0
+detect_threshold_diagnostic = 0.5
 detect_hz = 10
 quality_diagnostic = 100
 quality_min = 5

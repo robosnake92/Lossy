@@ -103,8 +103,8 @@ static func _parse_cameras(data: Dictionary, def: FloorDef) -> void:
 			def.errors.append("unknown camera id '%s'" % camera.id)
 		elif def.camera_by_id(camera.id) != null:
 			def.errors.append("duplicate camera id '%s'" % camera.id)
-		if camera.quality < 1 or camera.quality > 100:
-			def.errors.append("%s quality %d is outside 1-100" % [camera.id, camera.quality])
+		if camera.quality < 1 or camera.quality > 99:
+			def.errors.append("%s quality %d is outside 1-99 (100 is the diagnostic quality)" % [camera.id, camera.quality])
 		if rect.size() != 4:
 			def.errors.append("%s rect needs [x, y, w, h]" % camera.id)
 			continue

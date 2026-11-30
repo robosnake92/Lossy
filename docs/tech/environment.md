@@ -21,7 +21,7 @@ behaves oddly, re-verify with the commands shown.
 
 Measured: a naive GDScript 8×8 DCT codec (quantize, inverse) on a 96×64 luma frame plus
 two 48×32 chroma planes took **12.6 ms per frame** (`.orch/codec-model/gdscript_bench.gd`).
-That's why `CameraFeed` encodes only the dirty region.
+That's why `CodecFeed` encodes only the dirty region.
 
 Windowed capture: verified with a test project on 2026-11-30. `get_viewport().get_texture()
 .get_image()` after 30 `_process` frames returns correct pixels with **Forward+** or

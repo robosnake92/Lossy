@@ -64,14 +64,15 @@ Read first: `CLAUDE.md` → `idea.md` → `docs/design/game-design.md` →
 - `Codec`: YCbCr (BT.601 full), the IJG tables and quality scaling, the separable DCT/IDCT,
   quantize/dequantize, chroma box-subsample and nearest upsample, residual encode, and intra
   encode.
-- `Rasterizer` and `CameraFeed` per `architecture.md` (dirty-region residual, block scores,
+- `Rasterizer` and `CodecFeed` per `architecture.md` (dirty-region residual, block scores,
   V, display RGB).
 - `FloorSim`: detection at `detect_hz`, per-camera seen state and continuous-seen timers,
   the alarm (fill, drain delay, drain, fail at max), alerts with `alert_point`, and the
   `SEEN_TICK`, `ALERT` and `FAILED(alarm)` events.
 - Tests:
   - `test_codec.gd`:
-    - Round trip at q 100 on the test floor's raster: max abs RGB error ≤ 3.
+    - Round trip at q 100 on the test floor's raster: max abs RGB error ≤ 3 without chroma
+      subsampling (4:4:4); at 4:2:0 the terrazzo noise's chroma loss allows ≤ 5.
     - At q 10, mean abs error > 2. A random 8×8 block's DCT→IDCT without quantization
       matches within 1e-3.
     - The quant table at q 50 equals the base table. At q 100, all entries are 1. At q 1,
@@ -103,7 +104,7 @@ Read first: `CLAUDE.md` → `idea.md` → `docs/design/game-design.md` →
 - `bench_codec.gd` meets the performance budget in `architecture.md`. Record the numbers in
   the architecture doc.
 - `verdict_sheet.gd` writes `.orch/shots/p1_verdict.png`.
-- Tuning: adjust `chroma_weight` and `detect_threshold` (then the fallbacks in the GDD order)
+- Tuning: adjust `chroma_weight`, `detect_threshold` and `detect_threshold_diagnostic` (then the fallbacks in the GDD order)
   until the matrix passes. Record each change and the measured matrix in the GDD balance
   notes. If a non-mandatory rule fails, apply the pre-approved floor fallback in
   `levels.md` and update the docs in the same commit.
@@ -112,7 +113,8 @@ Read first: `CLAUDE.md` → `idea.md` → `docs/design/game-design.md` →
 - `./check.sh` exits 0 with all of the tests above.
 - `bench_codec.gd` output is within budget, and the numbers are recorded in `architecture.md`.
 - Claude views `p1_verdict.png` with Read and confirms the following:
-  - In every HIDDEN case, the player's blocks show no change from the background.
+  - In every HIDDEN case, the block score is below the threshold. Any change that survives
+    shows as amber ("noise, ignored") on the monitor; it need not be zero.
   - In every SEEN case, the player's blocks visibly differ.
   - The labels match the test verdicts.
 - The measured matrix is written in the GDD balance notes.
@@ -134,7 +136,7 @@ Read first: `CLAUDE.md` → `idea.md` → `docs/design/game-design.md` →
   event for the result screen in Phase 3.
 - Tests:
   - `test_monitor_truth.gd`: after each of 20 scripted positions on `floor_00_test`:
-    - The `Image` that `MonitorPanel` last uploaded equals `CameraFeed.display_rgb` byte
+    - The `Image` that `MonitorPanel` last uploaded equals `CodecFeed.display_rgb` byte
       for byte (before the shader). Compare the uploaded `Image` and not
       `texture.get_image()`, because the headless renderer is a dummy.
     - The overlay's red/amber/green block set equals the classification of

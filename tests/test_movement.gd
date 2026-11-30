@@ -20,7 +20,9 @@ func run() -> void:
 
 func _make_sim(rows: Array = ROOM) -> FloorSim:
 	var data := {"id": "t", "rows": rows, "cameras": [{"id": "cam_a", "rect": [0, 0, 2, 2], "quality": 50}]}
-	return FloorSim.new(FloorLoader.parse_dict(data), Balance.new())
+	var balance := Balance.new()
+	balance.alarm_fill = 0.0
+	return FloorSim.new(FloorLoader.parse_dict(data), balance)
 
 
 func _run(sim: FloorSim, ticks: int, move: Vector2, crouch: bool = false) -> void:
