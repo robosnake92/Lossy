@@ -1,0 +1,31 @@
+[gd_resource type="Resource" script_class="Balance" format=3]
+
+[ext_resource type="Script" path="res://scripts/defs/balance.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+raster_scale = 4
+chroma_subsample = 2
+chroma_weight = 0.25
+detect_threshold = 6.0
+detect_hz = 10
+quality_diagnostic = 100
+quality_min = 5
+sabotage_step = 30
+sabotage_time = 2.0
+interact_range = 8.0
+player_size_stand = 20.0
+player_size_crouch = 12.0
+speed_stand = 96.0
+speed_crouch = 40.0
+alarm_max = 100.0
+alarm_fill = 20.0
+alarm_drain = 8.0
+alarm_drain_delay = 1.5
+alert_after = 0.5
+alert_repeat = 2.0
+guard_size = 24.0
+guard_speed = 64.0
+guard_alert_speed = 88.0
+investigate_time = 3.0
+player_rgb = Color(0.8392157, 0.43137255, 0.2509804, 1)

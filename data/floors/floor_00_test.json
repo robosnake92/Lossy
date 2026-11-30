@@ -1,0 +1,19 @@
+{
+  "id": "floor_00_test",
+  "rows": [
+    "################",
+    "#S............E#",
+    "#.....gggooottt#",
+    "#.....rrrkkkzzz#",
+    "#.J...rrrkkkzzz#",
+    "#.....sssggg...#",
+    "#.....sssggg.L.#",
+    "#..............#",
+    "#..............#",
+    "################"
+  ],
+  "cameras": [ { "id": "cam_a", "rect": [4.5, 2, 8, 6], "quality": 45 } ],
+  "junctions": [ { "id": "jbox_1", "tile": [2, 4], "camera": "cam_a" } ],
+  "guards": [ { "id": "guard_1", "waypoints": [[1, 7], [13, 7], [13, 8], [1, 8]] } ],
+  "solver_route": []
+}

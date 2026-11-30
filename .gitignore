@@ -1,0 +1,17 @@
+# Godot
+.godot/
+*.translation
+
+# Local only
+idea.md
+.orch/
+
+# Build output
+export/
+build/
+*.x86_64
+*.pck
+
+# Python
+__pycache__/
+*.pyc
