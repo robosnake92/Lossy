@@ -33,6 +33,7 @@ func _init() -> void:
 
 func open() -> void:
 	get_tree().paused = true
+	Sfx.pause_floor_loops()
 	visible = true
 	_show_main()
 
@@ -40,6 +41,7 @@ func open() -> void:
 func close() -> void:
 	visible = false
 	get_tree().paused = false
+	Sfx.floor_started()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -67,7 +69,7 @@ func _show_main() -> void:
 	_entry(Strings.UI_SETTINGS, _show_settings)
 	_entry(Strings.UI_FLOOR_SELECT, GameFlow.open_floor_select)
 	_entry(Strings.UI_QUIT_TO_TITLE, GameFlow.quit_to_title)
-	resume.grab_focus.call_deferred()
+	UiStyle.focus_deferred(resume)
 
 
 func _show_settings() -> void:

@@ -385,3 +385,9 @@ Record each tuning change to `data/balance.tres` here, with the date and the dat
     threshold rather than relying on the quality.
   - Intra round trip: at q100 and 4:4:4 the round-trip error on the test floor raster is at
     most 3. At 4:2:0 the per-pixel `surf_terrazzo` noise loses chroma and the error reaches 4.
+- 2026-11-30 (Phase 4, floors 5 and 8): floor 5 camera quality q95 → q70, floor 8 cameras q95/70/40 → q90/40/40, so each floor's
+  intended route works against the measured block scores. See `levels.md` for the built layouts.
+- 2026-11-30 (Phase 4, solver windows): the solver routes for floors 1 and 2 had been padded with idle waits to reach
+  the window minimum. With the waits removed the bot clears floor 1 in 12.8 s and floor 2 in 24.7 s, both with peak 0.
+  The minimum solver times are lowered to 10 s (floor 1) and 20 s (floor 2). The bot is faster than a human, so the
+  window is a proxy.

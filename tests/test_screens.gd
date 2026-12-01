@@ -6,6 +6,7 @@ func run() -> void:
 	_check_result_screens()
 	_check_settings_menu()
 	_check_next_floor()
+	_check_title_and_select()
 
 
 func _buttons(root: Node) -> PackedStringArray:
@@ -49,6 +50,8 @@ func _check_result_screens() -> void:
 
 func _check_settings_menu() -> void:
 	var before := GameFlow.view.overlay_default
+	var saved_path := GameFlow.settings_path
+	GameFlow.settings_path = "user://test_screens_settings.cfg"
 	var menu := SettingsMenu.new()
 	var toggles := menu.find_children("*", "CheckButton", true, false)
 	check_eq(toggles.size(), 2, "settings has overlay and fullscreen toggles")
@@ -56,6 +59,8 @@ func _check_settings_menu() -> void:
 	check_eq(GameFlow.view.overlay_default, not before, "the overlay toggle writes the overlay default")
 	GameFlow.view.overlay_default = before
 	menu.free()
+	GameFlow.settings_path = saved_path
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_screens_settings.cfg"))
 
 
 func _check_next_floor() -> void:
@@ -63,3 +68,33 @@ func _check_next_floor() -> void:
 	check_eq(GameFlow.next_floor_id("floor_00_test"), "", "the test fixture has no next floor")
 	check_eq(GameFlow.next_floor_id("floor_03_mosaic"), "" if not FileAccess.file_exists("res://data/floors/floor_04_archive.json") else "floor_04_archive",
 			"the next floor is the one after it when its file exists")
+
+
+func _check_title_and_select() -> void:
+	var saved := GameFlow.cleared.duplicate()
+	GameFlow.persist = false
+	GameFlow.cleared.clear()
+	var title: Control = load("res://scripts/ui/title_screen.gd").new()
+	title._ready()
+	check_eq(_buttons(title), PackedStringArray([Strings.UI_START, Strings.UI_FLOOR_SELECT, Strings.UI_SETTINGS, Strings.UI_QUIT]),
+			"a fresh game's title offers Start, Floor select, Settings and Quit")
+	title.free()
+	GameFlow.cleared.append("floor_01_lobby")
+	title = load("res://scripts/ui/title_screen.gd").new()
+	title._ready()
+	check_eq(_buttons(title)[0], Strings.UI_CONTINUE, "a game with progress offers Continue first")
+	title.free()
+	var select: Control = load("res://scripts/ui/floor_select.gd").new()
+	select._ready()
+	var buttons := select.find_children("*", "Button", true, false)
+	var enabled := 0
+	for button in buttons:
+		if not (button as Button).disabled:
+			enabled += 1
+	check_eq(buttons.size(), GameFlow.FLOOR_ORDER.size() + 1, "floor select lists every floor plus Back")
+	check_eq(enabled, 3, "with one floor cleared, floors 1 and 2 and Back are enabled")
+	select.free()
+	var logo := LogoImage.build()
+	check_eq(logo.get_size(), LogoImage.SIZE, "the logo image has the documented raster size")
+	GameFlow.cleared.assign(saved)
+	GameFlow.persist = true

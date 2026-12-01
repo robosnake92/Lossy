@@ -72,6 +72,12 @@ here.
     Use `JSON.new().parse(text)` and check the returned code instead.
 15. **Keep `.orch/` out of the import scan:** it holds a `.gdignore`, so captures there
     aren't imported as assets.
+16. **Audio playing at exit leaks:** quitting while an `AudioStreamPlayer` is playing logs
+    `ERROR: n resources still in use at exit`, which fails the export smoke test's no-`ERROR:`
+    check. `Sfx._exit_tree` stops every player and waits 100 ms for the mixer to drop its
+    playbacks before freeing them.
+17. **Freed nodes in deferred lambdas:** a lambda that captured a node later freed logs
+    `Lambda capture at index 0 was freed`. Capture a `WeakRef` (see `UiStyle.focus_deferred`).
 
 ## External fetches
 - Fonts from the Google Fonts GitHub repo via curl, vendored with their OFL licences:

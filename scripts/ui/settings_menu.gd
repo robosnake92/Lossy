@@ -11,7 +11,7 @@ func _init() -> void:
 	var overlay := CheckButton.new()
 	overlay.text = Strings.UI_OVERLAY_DEFAULT
 	overlay.button_pressed = GameFlow.view.overlay_default
-	overlay.toggled.connect(func(on: bool) -> void: GameFlow.view.overlay_default = on)
+	overlay.toggled.connect(GameFlow.set_overlay_default)
 	add_child(overlay)
 	var volume_row := HBoxContainer.new()
 	volume_row.add_theme_constant_override("separation", 12)
@@ -33,4 +33,4 @@ func _init() -> void:
 	var back := UiStyle.button(Strings.UI_BACK)
 	back.pressed.connect(back_requested.emit)
 	add_child(back)
-	overlay.grab_focus.call_deferred()
+	UiStyle.focus_deferred(overlay)

@@ -41,7 +41,7 @@ scripts/
     view_settings.gd          # ViewSettings: overlay default and toggle state
   bots/
     solver_bot.gd             # executes a floor's authored solver_route → SimInput
-    straight_bot.gd           # shortest tile path, standing, no tools → SimInput
+    straight_bot.gd           # shortest tile path, standing, no tools → SimInput (built early with the floor tests)
     softlock_search.gd        # BFS over (tile, spent boxes, hidden) states
     sim_runner.gd             # runs a FloorSim with a bot to an outcome, headless; returns a report
   floor/
@@ -55,7 +55,11 @@ scripts/
     result_screen.gd          # ResultScreen: clear time and peak alarm, or the frozen failing frame
     pause_menu.gd             # PauseMenu: Resume, Restart, Settings, Floor select, Quit to title
     settings_menu.gd          # SettingsMenu: overlay default, master volume, fullscreen
-    title_screen.gd, floor_select.gd, end_card.gd
+    title_screen.gd           # codec logo on a monitor bezel; Start / Continue, Floor select, Settings, Quit
+    logo_image.gd             # LogoImage: block-letter raster sent through the intra codec at quality 8
+    floor_select.gd           # eight floors, linear unlock
+    settings_screen.gd        # SettingsMenu reached from the title
+    end_card.gd               # shown after floor 8
   autoload/
     game_flow.gd              # GameFlow: scene changes, progress and settings persistence
     sfx.gd                    # Sfx: plays catalog sounds; Music loop
@@ -67,7 +71,7 @@ scripts/
 scenes/
   main.tscn                   # title screen (main scene)
   floor.tscn                  # floor_scene + views
-  ui/*.tscn
+  floor_select.tscn, settings.tscn, end_card.tscn
 shaders/monitor.gdshader      # cosmetic scanlines + vignette only
 tests/
   run_all.gd                  # discovers tests/test_*.gd; --slow adds tests/test_slow_*.gd
@@ -241,7 +245,7 @@ Gameplay code never uses literals for these. Tests may construct a `Balance` wit
   ```
   godot --audio-driver Dummy -- --capture --out .orch/shots/<name>.png
         [--floor <floor_id>] [--bot solver|straight] [--at <sim seconds>]
-        [--overlay on|off] [--screen title|select|settings|pause|result|end]
+        [--overlay on|off] [--screen title|select|settings|pause|result|end] [--progress N]
         [--pos x,y] [--crouch] [--hide] [--quality Q]
         [--hold S] [--wait S] [--frames N]
   ```
@@ -251,9 +255,10 @@ Gameplay code never uses literals for these. Tests may construct a `Balance` wit
   `--wait S` idles S more. The floor scene stops stepping the sim during any run that sets up a
   capture, so the shot shows exactly the state the setup produced (`--screen pause` opens
   the pause menu). `--screen result` captures the result screen after the bot's
-  outcome. Implemented so far: `--floor`, `--overlay`, `--pos`, `--crouch`, `--hide`,
-  `--quality`, `--hold`, `--wait`, `--frames` and `--screen pause`; `--bot`, `--at` and the
-  other `--screen` values are still to be added to `DebugCapture`. Claude views the PNG with Read. `tools/contact_sheet.sh` builds sheets.
+  outcome. All flags are implemented: `--bot` plays the floor with the named bot up to `--at` sim
+  seconds (or its outcome) before the shot, `--screen title|select|settings|end` capture those
+  screens, and `--progress N` marks the first N floors cleared. Capture runs never write progress
+  or settings. Claude views the PNG with Read. `tools/contact_sheet.sh` builds sheets.
 - **Verdict sheet:** `godot --audio-driver Dummy -s scripts/tools/verdict_sheet.gd -- --out .orch/shots/verdict.png`
   renders each matrix case's monitor output (8× scale) with its score and verdict. The
   sheet is built on the CPU with `Image` (labels as solid verdict-colour bars plus stdout

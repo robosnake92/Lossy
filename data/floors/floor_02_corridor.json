@@ -1,0 +1,31 @@
+{
+  "id": "floor_02_corridor",
+  "rows": [
+    "######################",
+    "#....oooooooooooo#####",
+    "#S...gggggggggggo#####",
+    "#....rrrrrrrrrrro#####",
+    "################o#####",
+    "#....rrrrrrrrrrro#####",
+    "#....gggggggggggo#####",
+    "#E...oooooooooooo#####",
+    "#....#################",
+    "######################"
+  ],
+  "cameras": [
+    {"id": "cam_a", "rect": [5, 1, 12, 8], "quality": 45}
+  ],
+  "junctions": [],
+  "guards": [],
+  "solver_route": [
+    {"op": "move", "to": [4.5, 2.5], "crouch": false},
+    {"op": "move", "to": [5.5, 2.5], "crouch": true},
+    {"op": "move", "to": [15.5, 2.5], "crouch": true},
+    {"op": "move", "to": [16.5, 2.5], "crouch": true},
+    {"op": "move", "to": [16.5, 6.5], "crouch": true},
+    {"op": "move", "to": [15.5, 6.5], "crouch": true},
+    {"op": "move", "to": [4.0, 6.5], "crouch": true},
+    {"op": "move", "to": [3.5, 6.5], "crouch": false},
+    {"op": "move", "to": [1.5, 7.5], "crouch": false}
+  ]
+}

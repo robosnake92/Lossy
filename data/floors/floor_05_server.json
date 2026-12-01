@@ -1,0 +1,48 @@
+{
+  "id": "floor_05_server",
+  "rows": [
+    "######################",
+    "#.....############...#",
+    "#.....############...#",
+    "#.....############...#",
+    "#.....ttttttzzzzz#...#",
+    "#.....###JL#####z#...#",
+    "#S....#tttttzzzzz#..E#",
+    "#.....#t##########...#",
+    "#.....#tttttzzzzzz...#",
+    "#.....############...#",
+    "#.J...############...#",
+    "######################"
+  ],
+  "cameras": [
+    {"id": "cam_a", "rect": [6, 3, 12, 6], "quality": 70}
+  ],
+  "junctions": [
+    {"id": "jbox_2", "tile": [9, 5], "camera": "cam_a"},
+    {"id": "jbox_1", "tile": [2, 10], "camera": "cam_a"}
+  ],
+  "guards": [
+    {"id": "guard_1", "waypoints": [[4, 2], [4, 10]]}
+  ],
+  "solver_route": [
+    {"op": "move", "to": [2.5, 9.5], "crouch": false},
+    {"op": "sabotage", "jbox": "jbox_1"},
+    {"op": "wait_guard_away", "guard": "guard_1", "tiles": 3},
+    {"op": "move", "to": [5.5, 4.5], "crouch": false},
+    {"op": "move", "to": [6.5, 4.5], "crouch": true},
+    {"op": "move", "to": [9.5, 4.8], "crouch": true},
+    {"op": "sabotage", "jbox": "jbox_2"},
+    {"op": "move", "to": [10.0, 4.8], "crouch": true},
+    {"op": "hide"},
+    {"op": "wait_guard_away", "guard": "guard_1", "tiles": 6},
+    {"op": "unhide"},
+    {"op": "move", "to": [16.5, 4.5], "crouch": true},
+    {"op": "move", "to": [16.5, 6.5], "crouch": true},
+    {"op": "move", "to": [7.5, 6.5], "crouch": true},
+    {"op": "move", "to": [7.5, 8.5], "crouch": true},
+    {"op": "move", "to": [16.5, 8.5], "crouch": true},
+    {"op": "move", "to": [17.5, 8.5], "crouch": true},
+    {"op": "move", "to": [18.5, 8.5], "crouch": false},
+    {"op": "move", "to": [20.5, 6.5], "crouch": false}
+  ]
+}

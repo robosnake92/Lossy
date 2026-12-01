@@ -35,6 +35,8 @@ static func theme() -> Theme:
 		_theme.set_font_size("font_size", type_name, 20)
 		for color_name in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			_theme.set_color(color_name, type_name, TEXT)
+		_theme.set_color("font_disabled_color", type_name, DIM_TEXT)
+		_theme.set_stylebox("disabled", type_name, _box(BACKGROUND, PANEL_LIGHT))
 		_theme.set_stylebox("normal", type_name, _box(PANEL, DIM_TEXT))
 		_theme.set_stylebox("hover", type_name, _box(PANEL_LIGHT, TEXT))
 		_theme.set_stylebox("pressed", type_name, _box(PANEL_LIGHT, TEXT))
@@ -73,4 +75,15 @@ static func button(text: String) -> Button:
 	var node := Button.new()
 	node.text = text
 	node.custom_minimum_size = Vector2(200, 44)
+	node.focus_entered.connect(Sfx.ui_move)
+	node.pressed.connect(Sfx.ui_select)
 	return node
+
+
+## Gives `control` keyboard focus once the current frame is done, if it is still in the tree.
+static func focus_deferred(control: Control) -> void:
+	var target: WeakRef = weakref(control)
+	(func() -> void:
+		var node: Control = target.get_ref()
+		if node != null and node.is_inside_tree():
+			node.grab_focus()).call_deferred()

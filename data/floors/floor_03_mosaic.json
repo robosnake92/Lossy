@@ -1,0 +1,33 @@
+{
+  "id": "floor_03_mosaic",
+  "rows": [
+    "####################",
+    "#................###",
+    "#...################",
+    "#S...ttttttttttt####",
+    "#####ttttttttttt####",
+    "###############t####",
+    "#####ttttttttttt####",
+    "#####ttttttttttt####",
+    "#####t##############",
+    "#####ttttttttttt...#",
+    "#####ttttttttttt#.E#",
+    "####################"
+  ],
+  "cameras": [
+    {"id": "cam_a", "rect": [4.5, 2.5, 12, 8], "quality": 80}
+  ],
+  "junctions": [],
+  "guards": [],
+  "solver_route": [
+    {"op": "move", "to": [3.5, 3.5], "crouch": false},
+    {"op": "move", "to": [4.5, 3.5], "crouch": true},
+    {"op": "move", "to": [15.5, 3.5], "crouch": true},
+    {"op": "move", "to": [15.5, 7.5], "crouch": true},
+    {"op": "move", "to": [5.5, 7.5], "crouch": true},
+    {"op": "move", "to": [5.5, 9.5], "crouch": true},
+    {"op": "move", "to": [16.5, 9.5], "crouch": true},
+    {"op": "move", "to": [17.5, 9.5], "crouch": false},
+    {"op": "move", "to": [18.5, 10.5], "crouch": false}
+  ]
+}

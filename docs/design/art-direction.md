@@ -95,15 +95,18 @@ A floor smaller than the world view is centred in the 768×512 area.
 
 ## Typography
 Vendored from the Google Fonts GitHub repo, with OFL licence files in `assets/fonts/`:
-- **VT323** (`VT323-Regular.ttf`): monitor labels, the alarm label, the title logo (64 px),
-  and the fail headlines ("SIGNAL LOCKED", "INTERCEPTED").
+- **VT323** (`VT323-Regular.ttf`): monitor labels, the alarm label, screen headings, and the
+  fail headlines ("SIGNAL LOCKED", "INTERCEPTED").
 - **Space Mono** (`SpaceMono-Regular.ttf`, `SpaceMono-Bold.ttf`): menus, hints and results,
   at 16-24 px.
 
 ## Title screen
-The working title "LOSSY" in VT323 at 96 px. It's rendered into a 160×48 raster and passed
-through the same codec at quality 8, then shown at 4× on a monitor bezel, so the logo is
-codec output. The menu is below in Space Mono.
+The working title "LOSSY" as 3×5-cell block letters, each cell one 8 px codec block, drawn
+in the player's orange on slate with a cursor block after the Y. It's rendered into a 160×48
+raster (`LogoImage`) and passed through the same intra codec at quality 8, then shown at 4× on
+a `cam_a`-coloured monitor bezel with a `CAM-A Q8` caption, so the logo is codec output: blocks
+and chroma bleed are visible, and the strokes are one block wide so the word stays legible
+(5 px strokes did not survive quality 8). The menu is below in Space Mono.
 
 ## Audio
 Audio is feedback and atmosphere only; it carries no information unavailable on screen.

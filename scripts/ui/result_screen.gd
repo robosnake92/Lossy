@@ -12,7 +12,8 @@ const FRAME_SCALE := 4
 const OUTLINE_WIDTH := 3
 
 
-func _init(sim: FloorSim, has_next: bool) -> void:
+## `has_next` offers the next floor; `ends_game` offers Continue to the end card instead.
+func _init(sim: FloorSim, has_next: bool, ends_game: bool = false) -> void:
 	theme = UiStyle.theme()
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	var panel := PanelContainer.new()
@@ -33,11 +34,11 @@ func _init(sim: FloorSim, has_next: bool) -> void:
 	buttons.add_theme_constant_override("separation", 12)
 	column.add_child(buttons)
 	var first: Button = null
-	if sim.outcome == FloorSim.Outcome.CLEARED and has_next:
-		first = _add_button(buttons, Strings.UI_NEXT, next_requested)
+	if sim.outcome == FloorSim.Outcome.CLEARED and (has_next or ends_game):
+		first = _add_button(buttons, Strings.UI_CONTINUE if ends_game else Strings.UI_NEXT, next_requested)
 	var retry := _add_button(buttons, Strings.UI_RETRY, retry_requested)
 	_add_button(buttons, Strings.UI_FLOOR_SELECT, floor_select_requested)
-	(first if first != null else retry).grab_focus.call_deferred()
+	UiStyle.focus_deferred(first if first != null else retry)
 
 
 func _add_button(parent: Control, text: String, target: Signal) -> Button:

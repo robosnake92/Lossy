@@ -3,12 +3,16 @@ extends Node
 ##
 ##   godot --audio-driver Dummy -- --capture --out .orch/shots/name.png
 ##         [--floor <floor_id>] [--frames N] [--pos x,y] [--crouch] [--hide]
-##         [--quality Q] [--hold S] [--wait S] [--screen pause]
+##         [--quality Q] [--hold S] [--wait S] [--bot solver|straight] [--at S]
+##         [--screen title|select|settings|pause|result|end] [--progress N]
 ##         [--overlay on|off]
 ##
 ## --frames sets how many frames the scene settles before the shot. --pos places the
 ## player (world px), --quality overrides every camera's quality, --crouch crouches there and --hide presses interact on arrival. --hold holds interact
-## for S seconds, --wait idles S seconds, and --screen pause opens the pause menu.
+## for S seconds, --wait idles S seconds. --bot plays the floor with a bot up to --at
+## sim seconds (or its outcome); --screen result then shows the result screen. --screen
+## pause opens the pause menu, and title, select, settings and end show those screens.
+## --progress N marks the first N floors cleared. Captures never write progress or settings.
 
 const DEFAULT_SETTLE_FRAMES := 30
 
@@ -37,9 +41,27 @@ func _capture(args: Dictionary) -> void:
 	setup["hide"] = args.has("hide")
 	setup["hold"] = float(args.get("hold", 0.0))
 	setup["wait"] = float(args.get("wait", 0.0))
-	setup["pause"] = String(args.get("screen", "")) == "pause"
+	var screen := String(args.get("screen", ""))
+	setup["pause"] = screen == "pause"
+	if args.has("bot"):
+		setup["bot"] = String(args["bot"])
+		setup["at"] = float(args.get("at", 600.0))
+	GameFlow.persist = false
+	GameFlow.cleared.clear()
+	for i in int(args.get("progress", 0)):
+		GameFlow.cleared.append(GameFlow.FLOOR_ORDER[i])
 	GameFlow.capture_setup = setup
-	GameFlow.start_floor(String(args.get("floor", GameFlow.DEFAULT_FLOOR)))
+	match screen:
+		"title":
+			GameFlow.open_title()
+		"select":
+			GameFlow.open_floor_select()
+		"settings":
+			GameFlow.open_settings()
+		"end":
+			GameFlow.open_end_card()
+		_:
+			GameFlow.start_floor(String(args.get("floor", GameFlow.DEFAULT_FLOOR)))
 	if args.has("overlay"):
 		GameFlow.view.overlay_on = String(args["overlay"]) != "off"
 	for i in int(args.get("frames", DEFAULT_SETTLE_FRAMES)):

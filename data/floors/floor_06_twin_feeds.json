@@ -1,0 +1,44 @@
+{
+  "id": "floor_06_twin_feeds",
+  "rows": [
+    "######################",
+    "#....##############..#",
+    "#....########L#####..#",
+    "#..J..ttttttoooooo#..#",
+    "#....#ttttttoooooo#..#",
+    "#....############o#..#",
+    "#S...#ttttttoooooo#..#",
+    "#....#ttttttoooooo#..#",
+    "#....#t############..#",
+    "#....#ttttttoooooo#..#",
+    "#....#ttttttoooooo..E#",
+    "#....##############..#",
+    "#....##############..#",
+    "######################"
+  ],
+  "cameras": [
+    {"id": "cam_a", "rect": [6, 3, 12, 8], "quality": 85},
+    {"id": "cam_b", "rect": [11.5, 4.5, 6, 6], "quality": 15}
+  ],
+  "junctions": [
+    {"id": "jbox_1", "tile": [3, 3], "camera": "cam_a"}
+  ],
+  "guards": [],
+  "solver_route": [
+    {"op": "move", "to": [2.5, 3.8], "crouch": false},
+    {"op": "sabotage", "jbox": "jbox_1"},
+    {"op": "move", "to": [2.5, 4.5], "crouch": false},
+    {"op": "move", "to": [4.5, 4.5], "crouch": false},
+    {"op": "move", "to": [4.5, 3.5], "crouch": false},
+    {"op": "move", "to": [5.5, 3.5], "crouch": true},
+    {"op": "move", "to": [6.5, 4.0], "crouch": true},
+    {"op": "move", "to": [17.5, 4.0], "crouch": true},
+    {"op": "move", "to": [17.5, 7.0], "crouch": true},
+    {"op": "move", "to": [6.5, 7.0], "crouch": true},
+    {"op": "move", "to": [6.5, 10.0], "crouch": true},
+    {"op": "move", "to": [17.5, 10.0], "crouch": true},
+    {"op": "move", "to": [18.5, 10.5], "crouch": true},
+    {"op": "move", "to": [19.5, 10.5], "crouch": false},
+    {"op": "move", "to": [20.5, 10.5], "crouch": false}
+  ]
+}

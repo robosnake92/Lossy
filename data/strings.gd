@@ -41,6 +41,19 @@ const UI_PAUSED := "PAUSED"
 const UI_OVERLAY_DEFAULT := "Overlay on at floor start"
 const UI_VOLUME := "Master volume"
 const UI_FULLSCREEN := "Fullscreen"
+const UI_START := "Start"
+const UI_CONTINUE := "Continue"
+const UI_QUIT := "Quit"
+const UI_TITLE_SCREEN := "Title"
+const UI_SELECT_HEADING := "FLOOR SELECT"
+const UI_SETTINGS_HEADING := "SETTINGS"
+const UI_LOCKED := "locked"
+const UI_CLEARED_MARK := "cleared"
+const END_CARD_HEADING := "BUILDING CLEARED"
+const END_CARD_LINES: Array[String] = [
+	"The uplink is down. Every feed went quiet.",
+	"You were never in the picture.",
+]
 
 const HINTS := {
 	"floor_01_lobby": [

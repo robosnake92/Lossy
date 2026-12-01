@@ -25,6 +25,7 @@ func _ready() -> void:
 	_pause.restart_requested.connect(_build_sim)
 	add_child(_pause)
 	_build_sim()
+	Sfx.floor_started()
 	if GameFlow.capture_setup.get("pause", false):
 		_pause.open()
 
@@ -64,11 +65,16 @@ func _physics_process(_delta: float) -> void:
 		_build_sim()
 		return
 	var events := sim.step(input)
+	Sfx.play_events(events)
 	for event in events:
 		if event.type == SimEvent.Type.ALERT:
 			_monitor_for(event.camera_id).flash_alert()
 	_sync_views()
 	_show_result_if_finished()
+
+
+func _exit_tree() -> void:
+	Sfx.floor_ended()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -83,10 +89,16 @@ func _show_result_if_finished() -> void:
 		return
 	if sim.failure != null and sim.failure.camera_id != "":
 		_monitor_for(sim.failure.camera_id).show_failure(sim.failure.block)
+	if sim.outcome == FloorSim.Outcome.CLEARED and GameFlow.capture_setup.is_empty():
+		GameFlow.mark_cleared(sim.def.id)
 	var next_id := GameFlow.next_floor_id(sim.def.id)
-	_result = ResultScreen.new(sim, next_id != "")
+	var ends_game := GameFlow.is_last_floor(sim.def.id)
+	_result = ResultScreen.new(sim, next_id != "", ends_game)
 	_result.retry_requested.connect(_build_sim)
-	_result.next_requested.connect(GameFlow.start_floor.bind(next_id))
+	if ends_game:
+		_result.next_requested.connect(GameFlow.open_end_card)
+	else:
+		_result.next_requested.connect(GameFlow.start_floor.bind(next_id))
 	_result.floor_select_requested.connect(GameFlow.open_floor_select)
 	add_child(_result)
 
