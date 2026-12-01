@@ -1,5 +1,9 @@
 class_name CodecFeed
 extends RefCounted
+
+## What a luma block shows the player: sent (score at or over the threshold), noise
+## (a nonzero score under it), or dropped (covered by the player but scoring zero).
+enum Verdict { NONE, SENT, NOISE, DROPPED }
 ## One camera's codec state: the cached background, the decoded residual of the
 ## current frame, per-block scores and the picture a monitor shows. The residual
 ## is coded only inside a dirty region around the player.
@@ -21,6 +25,8 @@ var block_scores: PackedFloat32Array = PackedFloat32Array()
 var display_rgb: PackedByteArray = PackedByteArray()
 ## Raster rectangle (camera-local) where the residual was coded last update.
 var dirty: Rect2i = Rect2i()
+## Luma blocks (camera-local block coordinates) the visible player's square touches.
+var player_blocks: Rect2i = Rect2i()
 
 var _grid: FloorGrid
 var _balance: Balance
@@ -76,9 +82,32 @@ func _init(camera: FloorDef.CameraDef, grid: FloorGrid, balance: Balance) -> voi
 ## Block score at which this camera sees the player. At the diagnostic quality the
 ## codec is lossless, so any change at all is signal and the threshold drops.
 func threshold() -> float:
-	if quality == _balance.quality_diagnostic:
+	if is_diagnosing():
 		return _balance.detect_threshold_diagnostic
 	return _balance.detect_threshold
+
+
+func is_diagnosing() -> bool:
+	return quality == _balance.quality_diagnostic
+
+
+## One Verdict per luma block, row-major, for the last update.
+func block_verdicts() -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(_blocks_x * _blocks_y)
+	var limit := threshold()
+	for by in _blocks_y:
+		for bx in _blocks_x:
+			var score := block_scores[by * _blocks_x + bx]
+			var verdict := Verdict.NONE
+			if score >= limit:
+				verdict = Verdict.SENT
+			elif score > 0.0:
+				verdict = Verdict.NOISE
+			elif player_blocks.has_point(Vector2i(bx, by)):
+				verdict = Verdict.DROPPED
+			out[by * _blocks_x + bx] = verdict
+	return out
 
 
 func blocks_x() -> int:
@@ -109,6 +138,7 @@ func rebuild_background(new_quality: int) -> void:
 	max_block = Vector2i(-1, -1)
 	block_scores.fill(0.0)
 	dirty = Rect2i()
+	player_blocks = Rect2i()
 
 
 ## Re-encodes this frame. `player_raster` is the player's square in world raster
@@ -117,12 +147,16 @@ func update(player_raster: Rect2i, visible: bool) -> void:
 	_clear_dirty()
 	signal_value = 0.0
 	max_block = Vector2i(-1, -1)
+	player_blocks = Rect2i()
 	if not visible:
 		return
 	var local := Rect2i(player_raster.position - origin, player_raster.size).intersection(
 			Rect2i(0, 0, width, height))
 	if local.size.x <= 0 or local.size.y <= 0:
 		return
+	var bx0 := local.position.x / 8
+	var by0 := local.position.y / 8
+	player_blocks = Rect2i(bx0, by0, ceili(local.end.x / 8.0) - bx0, ceili(local.end.y / 8.0) - by0)
 	var macro := 8 * _factor
 	var x0 := (local.position.x / macro) * macro
 	var y0 := (local.position.y / macro) * macro

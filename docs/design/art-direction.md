@@ -25,7 +25,7 @@ is the codec's RGB output, pixel for pixel, scaled with nearest-neighbour filter
 |                                                |   (cam_b, cam_c below)        |  signal bar 20 px
 |                                                |                               |  wide beside each
 +------------------------------------------------+-------------------------------+
-| hint strip: 1-2 lines                                       [Tab] overlay  [R]  |  y 600-720
+| hint strip: 1-2 lines (x < 800), controls hint below it at the left           |  y 600-720
 +--------------------------------------------------------------------------------+
 ```
 A camera raster smaller than 96×64 is drawn at 3× and centred in its 288×192 frame.
@@ -63,9 +63,10 @@ A floor smaller than the world view is centred in the 768×512 area.
   as the monitors.
 
 ## Monitors (the signature presentation)
-- Bezel: 4 px frame in the camera's ID colour. The label `CAM-A Q45` is in VT323, 20 px, top
-  left, inside the bezel, on a dark plate. During sabotage the label reads `CAM-A DIAG` and
-  blinks at 2 Hz.
+- Bezel: 4 px frame in the camera's ID colour. The label `CAM-A Q45` is in VT323, 20 px, to
+  the right of the signal bar on the dark panel, with the score (`V / threshold`) and the
+  state word (`SENT` / `QUIET`) below it, so nothing covers the picture. During sabotage the
+  label reads `CAM-A DIAG` and blinks at 2 Hz.
 - Feed: `ImageTexture` from the codec's RGB output, `TEXTURE_FILTER_NEAREST`, updated at
   `detect_hz`. The stepped refresh rate is part of the look.
 - Cosmetic shader (`monitor.gdshader`): horizontal scanlines darkening every third screen row
@@ -76,7 +77,7 @@ A floor smaller than the world view is centred in the 768×512 area.
   them are aligned to the 24 px on-screen block grid.
 - Signal bar: 20×192 px, vertical, to the right of the monitor. It fills to
   `V/threshold`, clamped to 1.5. The threshold mark sits at 2/3 height, and the fill is red
-  above it. An alert pip (8 px circle) above the bar flashes when that camera raises an
+  above it. An alert pip (8 px circle) beside the label flashes when that camera raises an
   alert.
 - Fail freeze: on fail, the monitor that last saw the player freezes on its last frame,
   with a 3 px white rectangle around the max-score block. The result screen shows this frame.

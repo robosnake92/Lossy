@@ -17,13 +17,18 @@ var pos: Vector2 = Vector2.ZERO
 var crouched: bool = false
 ## A hidden player is not part of any camera frame.
 var hidden: bool = false
+## Tile of the locker the player is in while hidden.
+var locker_tile: Vector2i = Vector2i.ZERO
 var feeds: Array[CodecFeed] = []
 var alarm: float = 0.0
 var peak_alarm: float = 0.0
+## Number of detection passes run so far; views refresh when it changes.
+var detections: int = 0
 
 var _seen_ticks: PackedInt32Array = PackedInt32Array()
 var _since_alert_ticks: PackedInt32Array = PackedInt32Array()
 var _unseen_ticks: int = 1 << 30
+var _entry_tile: Vector2i = Vector2i.ZERO
 
 
 func _init(floor_def: FloorDef, floor_balance: Balance) -> void:
@@ -50,13 +55,60 @@ func step(input: SimInput) -> Array[SimEvent]:
 	var events: Array[SimEvent] = []
 	if outcome != Outcome.RUNNING:
 		return events
-	_update_posture(input.crouch)
-	_move(input.move)
-	if tick % _detect_period() == 0:
+	var hide_changed := _update_hiding(input, events)
+	if not hidden:
+		_update_posture(input.crouch)
+		_move(input.move)
+	if hide_changed or tick % _detect_period() == 0:
 		_detect(events)
 	_update_alarm(events)
 	tick += 1
 	return events
+
+
+## Enters or leaves a locker on an interact press. Returns true when the hidden state changed.
+func _update_hiding(input: SimInput, events: Array[SimEvent]) -> bool:
+	if not input.interact_pressed:
+		return false
+	var event := SimEvent.new()
+	if hidden:
+		hidden = false
+		pos = FloorGrid.tile_center(_entry_tile)
+		event.type = SimEvent.Type.UNHIDE
+	else:
+		var tile := _locker_in_range()
+		if tile.x < 0:
+			return false
+		_entry_tile = Vector2i(floori(pos.x / FloorGrid.TILE), floori(pos.y / FloorGrid.TILE))
+		locker_tile = tile
+		hidden = true
+		pos = FloorGrid.tile_center(tile)
+		event.type = SimEvent.Type.HIDE
+	event.point = pos
+	events.append(event)
+	return true
+
+
+## Nearest locker tile whose edge is within interact_range of the player's body, or (-1, -1).
+func _locker_in_range() -> Vector2i:
+	var tile := float(FloorGrid.TILE)
+	var half := player_half()
+	var reach := half + balance.interact_range
+	var best := Vector2i(-1, -1)
+	var best_distance := INF
+	for ty in range(floori((pos.y - reach) / tile), floori((pos.y + reach) / tile) + 1):
+		for tx in range(floori((pos.x - reach) / tile), floori((pos.x + reach) / tile) + 1):
+			if not grid.in_bounds(tx, ty) or grid.prop_at(tx, ty) != FloorGrid.Prop.LOCKER:
+				continue
+			var gap_x := maxf(maxf(tx * tile - (pos.x + half), (pos.x - half) - (tx + 1) * tile), 0.0)
+			var gap_y := maxf(maxf(ty * tile - (pos.y + half), (pos.y - half) - (ty + 1) * tile), 0.0)
+			if gap_x > balance.interact_range or gap_y > balance.interact_range:
+				continue
+			var distance := pos.distance_to(FloorGrid.tile_center(Vector2i(tx, ty)))
+			if distance < best_distance:
+				best_distance = distance
+				best = Vector2i(tx, ty)
+	return best
 
 
 func _detect_period() -> int:
@@ -81,6 +133,7 @@ func is_seen_by(feed: CodecFeed) -> bool:
 
 ## Runs every camera's codec on the current frame and records who sees the player.
 func _detect(events: Array[SimEvent]) -> void:
+	detections += 1
 	var rect := Rasterizer.square_raster_rect(pos, player_half(), balance.raster_scale)
 	for i in feeds.size():
 		var feed := feeds[i]
@@ -138,7 +191,10 @@ func _failed_event(feed: CodecFeed) -> SimEvent:
 	event.reason = "alarm"
 	if feed != null:
 		event.camera_id = feed.id
+		event.block = feed.max_block
 		event.block_rect = block_world_rect(feed, feed.max_block)
+		event.frame_rgb = feed.display_rgb.duplicate()
+		event.frame_size = Vector2i(feed.width, feed.height)
 	return event
 
 

@@ -15,3 +15,7 @@ var block_rect: Rect2i = Rect2i()
 var jbox_id: String = ""
 var guard_id: String = ""
 var value: float = 0.0
+## FAILED: the strongest camera's last frame and the block that gave the player away.
+var block: Vector2i = Vector2i(-1, -1)
+var frame_rgb: PackedByteArray = PackedByteArray()
+var frame_size: Vector2i = Vector2i.ZERO

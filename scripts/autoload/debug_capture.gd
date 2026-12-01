@@ -2,9 +2,12 @@ extends Node
 ## CLI screenshot capture for visual verification. Needs a windowed run.
 ##
 ##   godot --audio-driver Dummy -- --capture --out .orch/shots/name.png
-##         [--floor <floor_id>] [--frames N]
+##         [--floor <floor_id>] [--frames N] [--pos x,y] [--crouch] [--hide]
+##         [--quality Q]
+##         [--overlay on|off]
 ##
-## --frames sets how many frames the scene settles before the shot.
+## --frames sets how many frames the scene settles before the shot. --pos places the
+## player (world px), --quality overrides every camera's quality, --crouch crouches there and --hide presses interact on arrival.
 
 const DEFAULT_SETTLE_FRAMES := 30
 
@@ -23,7 +26,18 @@ func is_capture_run() -> bool:
 
 
 func _capture(args: Dictionary) -> void:
+	var setup: Dictionary = {}
+	if args.has("pos"):
+		var parts := String(args["pos"]).split(",")
+		setup["pos"] = Vector2(float(parts[0]), float(parts[1]))
+	if args.has("quality"):
+		setup["quality"] = int(args["quality"])
+	setup["crouch"] = args.has("crouch")
+	setup["hide"] = args.has("hide")
+	GameFlow.capture_setup = setup
 	GameFlow.start_floor(String(args.get("floor", GameFlow.DEFAULT_FLOOR)))
+	if args.has("overlay"):
+		GameFlow.view.overlay_on = String(args["overlay"]) != "off"
 	for i in int(args.get("frames", DEFAULT_SETTLE_FRAMES)):
 		await get_tree().process_frame
 	var ok := _save_viewport_png(String(args.get("out", ".orch/shots/capture.png")))

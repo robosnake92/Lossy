@@ -38,6 +38,7 @@ scripts/
   defs/
     balance.gd                # Balance (Resource)
     floor_def.gd              # FloorDef, CameraDef, JunctionDef, GuardDef (RefCounted)
+    view_settings.gd          # ViewSettings: overlay default and toggle state
   bots/
     solver_bot.gd             # executes a floor's authored solver_route → SimInput
     straight_bot.gd           # shortest tile path, standing, no tools → SimInput
@@ -48,6 +49,7 @@ scripts/
     world_view.gd             # draws tiles, grids, player, guards, props, floor overlay
     monitor_panel.gd          # one monitor: feed texture, overlay, signal bar, label
     hud.gd                    # alarm bar, floor name, timer, hint strip
+    overlay_paint.gd          # OverlayPaint: shared red fill / amber hatch / green outline tints
   ui/
     title_screen.gd, floor_select.gd, settings_menu.gd, pause_menu.gd, result_screen.gd, end_card.gd
   autoload/
@@ -226,10 +228,12 @@ Gameplay code never uses literals for these. Tests may construct a `Balance` wit
   godot --audio-driver Dummy -- --capture --out .orch/shots/<name>.png
         [--floor <floor_id>] [--bot solver|straight] [--at <sim seconds>]
         [--overlay on|off] [--screen title|select|settings|pause|result|end]
+        [--pos x,y] [--crouch] [--hide] [--quality Q]
         [--frames N]
   ```
   `--floor` plus `--bot` fast-forwards the sim headlessly inside the scene to `--at`
-  seconds, then renders. `--screen result` captures the result screen after the bot's
+  seconds, then renders. `--pos`, `--crouch`, `--hide` and `--quality` place the player and
+  override camera quality before the shot. `--screen result` captures the result screen after the bot's
   outcome. Claude views the PNG with Read. `tools/contact_sheet.sh` builds sheets.
 - **Verdict sheet:** `godot --audio-driver Dummy -s scripts/tools/verdict_sheet.gd -- --out .orch/shots/verdict.png`
   renders each matrix case's monitor output (8× scale) with its score and verdict. The
