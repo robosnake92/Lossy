@@ -18,6 +18,8 @@ const TEXT_COLOR := Color8(220, 224, 232)
 const DIM_TEXT_COLOR := Color8(130, 136, 150)
 const FILL_COLOR := Color8(150, 170, 200)
 const ALERT_PIP_MS := 400
+const TEAR_MS := 150
+const TEAR_MAX_PX := 6.0
 const LABEL_BLINK_MS := 250
 const FAIL_OUTLINE_WIDTH := 3.0
 
@@ -35,6 +37,8 @@ var _overlay: OverlayLayer
 var _texture: ImageTexture
 var _origin: Vector2 = Vector2.ZERO
 var _pip_until_ms: int = 0
+var _tear_until_ms: int = 0
+var _material: ShaderMaterial
 var _label_font: Font = load("res://assets/fonts/VT323-Regular.ttf")
 var _id_color: Color = Color.WHITE
 
@@ -49,10 +53,10 @@ func _init(camera_feed: CodecFeed) -> void:
 	_sprite.centered = false
 	_sprite.position = _origin
 	_sprite.scale = Vector2(SCALE, SCALE)
-	var material := ShaderMaterial.new()
-	material.shader = load("res://shaders/monitor.gdshader")
-	material.set_shader_parameter("feed_px", feed_px)
-	_sprite.material = material
+	_material = ShaderMaterial.new()
+	_material.shader = load("res://shaders/monitor.gdshader")
+	_material.set_shader_parameter("feed_px", feed_px)
+	_sprite.material = _material
 	add_child(_sprite)
 	_overlay = OverlayLayer.new()
 	_overlay.panel = self
@@ -61,6 +65,7 @@ func _init(camera_feed: CodecFeed) -> void:
 
 
 func _process(_delta: float) -> void:
+	_material.set_shader_parameter("tear", TEAR_MAX_PX if Time.get_ticks_msec() < _tear_until_ms else 0.0)
 	queue_redraw()
 	_overlay.queue_redraw()
 
@@ -82,6 +87,7 @@ func show_failure(block: Vector2i) -> void:
 
 func flash_alert() -> void:
 	_pip_until_ms = Time.get_ticks_msec() + ALERT_PIP_MS
+	_tear_until_ms = Time.get_ticks_msec() + TEAR_MS
 
 
 func _draw() -> void:

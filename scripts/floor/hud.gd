@@ -9,6 +9,8 @@ const DIM_TEXT := Color8(130, 136, 150)
 const ALARM_FILL := Color8(230, 60, 60)
 const ALARM_HIGH := Color8(255, 90, 90)
 const ALARM_HIGH_FROM := 75.0
+const ALARM_PULSE_TICKS := 30
+const ALARM_PULSE_DIM := Color8(190, 40, 40)
 const BAR_RECT := Rect2(120, 22, 440, 20)
 const HINT_RECT := Rect2(0, 600, 800, 120)
 
@@ -44,7 +46,10 @@ func _draw_alarm() -> void:
 	draw_string(_retro, Vector2(24, 40), Strings.ALARM_LABEL, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, TEXT)
 	draw_rect(BAR_RECT, BACKGROUND)
 	var fraction := clampf(_sim.alarm / _sim.balance.alarm_max, 0.0, 1.0)
-	var color := ALARM_HIGH if _sim.alarm > ALARM_HIGH_FROM else ALARM_FILL
+	var color := ALARM_FILL
+	if _sim.alarm > ALARM_HIGH_FROM:
+		var phase := float(_sim.tick % ALARM_PULSE_TICKS) / ALARM_PULSE_TICKS
+		color = ALARM_PULSE_DIM.lerp(ALARM_HIGH, 0.5 + 0.5 * sin(phase * TAU))
 	draw_rect(Rect2(BAR_RECT.position, Vector2(BAR_RECT.size.x * fraction, BAR_RECT.size.y)), color)
 	draw_rect(BAR_RECT, DIM_TEXT, false, 1.0)
 

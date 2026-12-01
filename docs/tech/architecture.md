@@ -42,8 +42,8 @@ scripts/
   bots/
     solver_bot.gd             # executes a floor's authored solver_route → SimInput
     straight_bot.gd           # shortest tile path, standing, no tools → SimInput (built early with the floor tests)
-    softlock_search.gd        # BFS over (tile, spent boxes, hidden) states
-    sim_runner.gd             # runs a FloorSim with a bot to an outcome, headless; returns a report
+    softlock_search.gd        # BFS over (tile, spent boxes, hidden) states; 200 random-walk sims per floor
+    sim_runner.gd             # run(floor_id, "solver"|"straight", seconds) → report; runs headless
   floor/
     floor_scene.gd            # owns FloorSim; reads Input → SimInput; steps at 60 Hz; routes events
     world_view.gd             # draws tiles, grids, player, guards, props, floor overlay
@@ -77,7 +77,7 @@ tests/
   run_all.gd                  # discovers tests/test_*.gd; --slow adds tests/test_slow_*.gd
   test_case.gd                # base: check(), check_eq(), check_near(), failures
   test_*.gd                   # fast tests
-  test_slow_*.gd              # bot playthroughs across all floors, soft-lock search
+  test_slow_*.gd              # test_slow_bots (bot playthroughs, determinism), test_slow_softlock (static search + walks)
 tools/
   gen_audio.py                # stdlib-only WAV synthesis
   contact_sheet.sh            # magick montage of .orch/shots/*.png
@@ -264,7 +264,7 @@ Gameplay code never uses literals for these. Tests may construct a `Balance` wit
   sheet is built on the CPU with `Image` (labels as solid verdict-colour bars plus stdout
   text), so it can run `--headless`. The numbers are also printed to stdout.
 - **Bots and sim runner:** `SimRunner.run(floor_id, bot, max_seconds) -> Dictionary`
-  returns `{outcome, time, peak_alarm, alerts, seen_seconds_by_camera}`. The slow tests
+  returns `{outcome, time, peak_alarm, alerts, route_finished}`. The slow tests
   print one line per floor and bot:
   `floor_03_mosaic solver CLEARED t=58.2 peak=34.0`.
 - **Soft-lock search:** `SoftlockSearch.check(floor_def) -> PackedStringArray` (problems).
@@ -274,9 +274,11 @@ Gameplay code never uses literals for these. Tests may construct a `Balance` wit
   - Every locker and box is reachable.
   - Every guard waypoint is reachable.
   - The spawn is outside all camera rects.
-  It also runs a dynamic check: 200 random-walk sims per floor (seeded RNG in the bot,
-  not the sim), each for 60 s. Each one must end in `CLEARED`, `FAILED_*` or a still-running
-  state where `restart` works. No script errors and no NaN positions.
+  `SoftlockSearch.dynamic_check` runs 200 random-walk sims per floor (seeded RNG in the
+  walker, not the sim), each for 60 s, and reports NaN or out-of-floor positions; the
+  runner fails on any script error. Restart is not exercised there because it builds a
+  new `FloorSim`. Walk interact holds are 8 ticks, shorter than a sabotage, so the walks
+  never complete a box.
 
 ## Conventions
 - Typed GDScript, `class_name` for shared types. Signals only between nodes. The sim returns

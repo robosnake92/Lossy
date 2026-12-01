@@ -3,6 +3,15 @@ extends RefCounted
 ## Runs a FloorSim headless with a bot until an outcome or a time limit.
 
 
+## Runs the named bot ("solver" or "straight") on a floor by id.
+static func run(floor_id: String, bot_name: String, max_seconds: float, balance: Balance = null) -> Dictionary:
+	var def := FloorLoader.load_floor(floor_id)
+	var used := balance if balance != null else Balance.new()
+	if bot_name == "straight":
+		return run_straight(def, used, max_seconds)
+	return run_solver(def, used, max_seconds)
+
+
 ## Returns {outcome, time, peak_alarm, alerts, route_finished}.
 static func run_solver(def: FloorDef, balance: Balance, max_seconds: float) -> Dictionary:
 	var sim := FloorSim.new(def, balance)
