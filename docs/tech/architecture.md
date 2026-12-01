@@ -31,8 +31,8 @@ scripts/
     rasterizer.gd             # Rasterizer: camera rect → RGB raster (background / with player)
     codec.gd                  # Codec: YCbCr, DCT, quant tables, residual and intra coding
     codec_feed.gd            # CodecFeed: per-camera caches, scores, signal, display image data
-    guard_sim.gd              # GuardSim: patrol, respond, investigate
-    pathfinder.gd             # Pathfinder: A* on 4-connected tiles
+    guard_sim.gd              # GuardSim: patrol, respond, investigate, return
+    pathfinder.gd             # Pathfinder: shortest 4-connected tile paths (BFS, fixed neighbour order)
     sim_input.gd              # SimInput: move, crouch, interact_held, interact_pressed, restart
     sim_event.gd              # SimEvent: typed event records emitted by step()
   defs/
@@ -51,7 +51,11 @@ scripts/
     hud.gd                    # alarm bar, floor name, timer, hint strip
     overlay_paint.gd          # OverlayPaint: shared red fill / amber hatch / green outline tints
   ui/
-    title_screen.gd, floor_select.gd, settings_menu.gd, pause_menu.gd, result_screen.gd, end_card.gd
+    ui_style.gd               # UiStyle: palette, fonts and the shared Theme, built in code
+    result_screen.gd          # ResultScreen: clear time and peak alarm, or the frozen failing frame
+    pause_menu.gd             # PauseMenu: Resume, Restart, Settings, Floor select, Quit to title
+    settings_menu.gd          # SettingsMenu: overlay default, master volume, fullscreen
+    title_screen.gd, floor_select.gd, end_card.gd
   autoload/
     game_flow.gd              # GameFlow: scene changes, progress and settings persistence
     sfx.gd                    # Sfx: plays catalog sounds; Music loop
@@ -205,7 +209,17 @@ Gameplay code never uses literals for these. Tests may construct a `Balance` wit
   `SABOTAGE_PROGRESS`, `SABOTAGE_DONE(jbox_id, camera_id, new_quality)`, `HIDE`, `UNHIDE`,
   `GUARD_RESPOND(guard_id)`, `CLEARED`, `FAILED(reason, camera_id, block_rect)`.
 - Outcome: `RUNNING`, `CLEARED` or `FAILED_ALARM` / `FAILED_CAUGHT`. After the outcome,
-  `step()` is a no-op.
+  `step()` is a no-op. `FloorSim.failure` keeps the FAILED event (reason, camera, max block,
+  last frame) for the result screen; the frame is empty when no camera had a nonzero signal.
+- Step order: hiding, posture and movement, sabotage, guards, detection, alarm (alerts go to
+  guards the same tick), then the exit and catch checks. Exit wins over a catch on the same tick.
+- Sabotage: holding `interact` within `interact_range` of an unspent box rebuilds the linked
+  camera at `quality_diagnostic`; completion lowers `CodecFeed.base_quality`, marks the tile in
+  `FloorGrid.spent` and rebuilds the cameras that cover the tile. A junction box in range takes
+  precedence over a locker for the `interact` press.
+- Alerts: the guard already responding (responding or investigating) takes a new alert;
+  otherwise the guard with the shortest tile path to the alert block's nearest walkable tile.
+- Leaving a locker waits while a guard's body overlaps the entry tile; the request stays live.
 - `restart` is handled by `floor_scene.gd` by building a new `FloorSim`. It must take
   < 300 ms (background rebuild for 3 cameras dominates).
 
@@ -229,12 +243,17 @@ Gameplay code never uses literals for these. Tests may construct a `Balance` wit
         [--floor <floor_id>] [--bot solver|straight] [--at <sim seconds>]
         [--overlay on|off] [--screen title|select|settings|pause|result|end]
         [--pos x,y] [--crouch] [--hide] [--quality Q]
-        [--frames N]
+        [--hold S] [--wait S] [--frames N]
   ```
   `--floor` plus `--bot` fast-forwards the sim headlessly inside the scene to `--at`
   seconds, then renders. `--pos`, `--crouch`, `--hide` and `--quality` place the player and
-  override camera quality before the shot. `--screen result` captures the result screen after the bot's
-  outcome. Claude views the PNG with Read. `tools/contact_sheet.sh` builds sheets.
+  override camera quality before the shot; `--hold S` then holds interact for S seconds and
+  `--wait S` idles S more. The floor scene stops stepping the sim during any run that sets up a
+  capture, so the shot shows exactly the state the setup produced (`--screen pause` opens
+  the pause menu). `--screen result` captures the result screen after the bot's
+  outcome. Implemented so far: `--floor`, `--overlay`, `--pos`, `--crouch`, `--hide`,
+  `--quality`, `--hold`, `--wait`, `--frames` and `--screen pause`; `--bot`, `--at` and the
+  other `--screen` values are still to be added to `DebugCapture`. Claude views the PNG with Read. `tools/contact_sheet.sh` builds sheets.
 - **Verdict sheet:** `godot --audio-driver Dummy -s scripts/tools/verdict_sheet.gd -- --out .orch/shots/verdict.png`
   renders each matrix case's monitor output (8× scale) with its score and verdict. The
   sheet is built on the CPU with `Image` (labels as solid verdict-colour bars plus stdout

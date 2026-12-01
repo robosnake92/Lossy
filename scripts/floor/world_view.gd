@@ -10,12 +10,23 @@ const CHEVRON_SEEN_COLOR := OverlayPaint.SENT_COLOR
 const OVERLAY_ALPHA := 0.22
 const BLOCK_PX := 32
 const CHEVRON_GAP := 6.0
+const GUARD_COLOR := Color8(230, 230, 240)
+const GUARD_OUTLINE := Color8(20, 20, 28)
+const GUARD_NOTCH := 6.0
+const ROUTE_COLOR := Color(1, 1, 1, 0.25)
+const ROUTE_DASH := 4.0
+const RING_RADIUS := 24.0
+const RING_POINTS := 40
 
 var _sim: FloorSim
 var _floor_texture: ImageTexture
 var overlay_on: bool = true
 ## Per camera: one CodecFeed.Verdict per luma block, from the last detection pass.
 var _verdicts: Array[PackedByteArray] = []
+## Per guard: each distinct patrol segment once, so retraced corridors don't draw twice.
+var _routes: Array[PackedVector2Array] = []
+var _spent_count: int = 0
+var _alert_font: Font = load("res://assets/fonts/VT323-Regular.ttf")
 
 
 func _init() -> void:
@@ -26,6 +37,7 @@ func setup(sim: FloorSim) -> void:
 	_sim = sim
 	_verdicts.clear()
 	_rebuild_floor_texture()
+	_build_routes()
 	queue_redraw()
 
 
@@ -37,11 +49,31 @@ func refresh_overlay() -> void:
 
 
 func _process(_delta: float) -> void:
+	if _sim != null and _sim.grid.spent.size() != _spent_count:
+		_rebuild_floor_texture()
 	queue_redraw()
+
+
+func _build_routes() -> void:
+	_routes.clear()
+	for guard in _sim.guards:
+		var seen := {}
+		var segments := PackedVector2Array()
+		for i in guard.loop.size():
+			var from := guard.loop[i]
+			var to := guard.loop[(i + 1) % guard.loop.size()]
+			var key := [from, to] if from < to else [to, from]
+			if from == to or seen.has(key):
+				continue
+			seen[key] = true
+			segments.append(from)
+			segments.append(to)
+		_routes.append(segments)
 
 
 func _rebuild_floor_texture() -> void:
 	var grid := _sim.grid
+	_spent_count = grid.spent.size()
 	var w := grid.width * FloorGrid.RASTER_PER_TILE
 	var h := grid.height * FloorGrid.RASTER_PER_TILE
 	var image := Image.create(w, h, false, Image.FORMAT_RGB8)
@@ -61,6 +93,9 @@ func _draw() -> void:
 		if overlay_on and i < _verdicts.size():
 			_draw_verdicts(camera, _sim.feeds[i], _verdicts[i])
 		_draw_camera_grid(camera)
+	_draw_routes()
+	_draw_sabotage_ring()
+	_draw_guards()
 	_draw_player()
 
 
@@ -102,6 +137,39 @@ func _draw_verdicts(camera: FloorDef.CameraDef, feed: CodecFeed, verdicts: Packe
 		var block := Vector2(i % feed.blocks_x(), i / feed.blocks_x())
 		var rect := Rect2(origin + block * BLOCK_PX, Vector2(BLOCK_PX, BLOCK_PX))
 		OverlayPaint.draw_block(self, rect, verdicts[i], OVERLAY_ALPHA, 8.0, 1.0)
+
+
+func _draw_routes() -> void:
+	for segments in _routes:
+		for i in range(0, segments.size(), 2):
+			draw_dashed_line(segments[i], segments[i + 1], ROUTE_COLOR, 1.0, ROUTE_DASH)
+
+
+func _draw_sabotage_ring() -> void:
+	var tile := _sim.sabotage_tile()
+	if tile.x < 0:
+		return
+	var centre := FloorGrid.tile_center(tile)
+	draw_arc(centre, RING_RADIUS, 0.0, TAU, RING_POINTS, Color(1, 1, 1, 0.25), 3.0)
+	var fraction := _sim.sabotage_fraction()
+	if fraction > 0.0:
+		draw_arc(centre, RING_RADIUS, -PI / 2.0, -PI / 2.0 + TAU * fraction, RING_POINTS, Color.WHITE, 3.0)
+
+
+func _draw_guards() -> void:
+	var half := _sim.balance.guard_size * 0.5
+	for guard in _sim.guards:
+		var body := Rect2(guard.pos - Vector2(half, half), Vector2(half, half) * 2.0)
+		draw_rect(body, GUARD_COLOR)
+		draw_rect(body, GUARD_OUTLINE, false, 1.0)
+		var notch_tip := guard.pos + guard.facing * (half + GUARD_NOTCH * 0.5)
+		var side := Vector2(-guard.facing.y, guard.facing.x) * 3.0
+		draw_colored_polygon(PackedVector2Array([
+				guard.pos + guard.facing * half + side, guard.pos + guard.facing * half - side, notch_tip]),
+				GUARD_OUTLINE)
+		if guard.is_responding():
+			draw_string(_alert_font, Vector2(guard.pos.x - 4.0, guard.pos.y - half - 4.0), "!",
+					HORIZONTAL_ALIGNMENT_LEFT, -1, 28, OverlayPaint.SENT_COLOR)
 
 
 func _seen() -> bool:

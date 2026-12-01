@@ -81,6 +81,17 @@ need to read. The windows above are tunable proxies.
   grey-rug patches that are too small to cross entirely hidden. `guard_1` patrols a loop
   through both aisles. Three `prop_locker`s sit along the route. The intended solution:
   accept one short exposure, hide in a locker while the guard investigates, then continue.
+- **Built as:** 22×13. A serpentine of three aisles: the bottom aisle (cam_a, x 6-18) and the
+  top aisle (cam_b, x 11-21, with the exit at its right end) are 3 tiles tall and carry
+  2×2 grey-rug patches, so a crouched player on a patch centre sits on a block corner and is
+  dropped. The middle aisle is a 1-tile corridor that no camera covers, joined to the other
+  two at its ends; the three lockers are set into its walls. Crossing between patches
+  standing costs about 1 s of exposure each, which raises an alert. `guard_1` patrols the
+  whole serpentine (out and back), so the corridor is where it meets the player.
+  Solver route: patch to patch across the bottom aisle, up to the corridor, into the locker at
+  (14, 7) until the guard has investigated and left, then the left connector and the top
+  aisle. Bot run: cleared in 38.7 s, peak alarm 56, six alerts. Skipping the locker gets the
+  player intercepted in the corridor (`test_flow.gd`).
 - **Hints:** "Seen? A guard comes to check the block that gave you away." /
   "Press E next to a locker to hide. Guards can't find you inside."
 - **Must:** every locker's adjacent tiles include one outside all camera rectangles, or a

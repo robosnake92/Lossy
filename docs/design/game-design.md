@@ -237,6 +237,7 @@ so it isn't a soft-lock. The alarm drains normally while you're hidden.
   The box is spent (drawn dark, no further interaction). The camera re-encodes its
   background cache, and its monitor label shows the new quality.
 - Each box works once. Several boxes may target the same camera.
+- A box in range takes the `interact` press before a locker does.
 
 ## Guards
 - A guard is a 24×24 px body. It walks a closed loop of tile waypoints at `guard_speed`,

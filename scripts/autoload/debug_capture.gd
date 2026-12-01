@@ -3,11 +3,12 @@ extends Node
 ##
 ##   godot --audio-driver Dummy -- --capture --out .orch/shots/name.png
 ##         [--floor <floor_id>] [--frames N] [--pos x,y] [--crouch] [--hide]
-##         [--quality Q]
+##         [--quality Q] [--hold S] [--wait S] [--screen pause]
 ##         [--overlay on|off]
 ##
 ## --frames sets how many frames the scene settles before the shot. --pos places the
-## player (world px), --quality overrides every camera's quality, --crouch crouches there and --hide presses interact on arrival.
+## player (world px), --quality overrides every camera's quality, --crouch crouches there and --hide presses interact on arrival. --hold holds interact
+## for S seconds, --wait idles S seconds, and --screen pause opens the pause menu.
 
 const DEFAULT_SETTLE_FRAMES := 30
 
@@ -34,6 +35,9 @@ func _capture(args: Dictionary) -> void:
 		setup["quality"] = int(args["quality"])
 	setup["crouch"] = args.has("crouch")
 	setup["hide"] = args.has("hide")
+	setup["hold"] = float(args.get("hold", 0.0))
+	setup["wait"] = float(args.get("wait", 0.0))
+	setup["pause"] = String(args.get("screen", "")) == "pause"
 	GameFlow.capture_setup = setup
 	GameFlow.start_floor(String(args.get("floor", GameFlow.DEFAULT_FLOOR)))
 	if args.has("overlay"):

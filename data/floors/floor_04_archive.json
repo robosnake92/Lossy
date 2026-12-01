@@ -1,0 +1,52 @@
+{
+  "id": "floor_04_archive",
+  "rows": [
+    "######################",
+    "#...........gg.......#",
+    "#...........gg..gg..E#",
+    "#...............gg...#",
+    "#..###################",
+    "#..#####L#############",
+    "#....................#",
+    "#####L########L####..#",
+    "###################..#",
+    "#.........gg.........#",
+    "#S....gg..gg..gg.....#",
+    "#.....gg......gg.....#",
+    "######################"
+  ],
+  "cameras": [
+    { "id": "cam_a", "rect": [6, 9, 12, 4], "quality": 45 },
+    { "id": "cam_b", "rect": [11, 0, 10, 4], "quality": 45 }
+  ],
+  "junctions": [],
+  "guards": [
+    { "id": "guard_1", "waypoints": [[19, 2], [2, 2], [2, 6], [19, 6], [19, 10], [2, 10]] }
+  ],
+  "solver_route": [
+    {"op": "move", "to": [5.5, 10.5], "crouch": false},
+    {"op": "move", "to": [7.0, 11.0], "crouch": true},
+    {"op": "wait", "s": 0.5},
+    {"op": "move", "to": [10.2, 10.5], "crouch": false},
+    {"op": "move", "to": [11.0, 10.0], "crouch": true},
+    {"op": "wait", "s": 0.5},
+    {"op": "move", "to": [14.2, 10.5], "crouch": false},
+    {"op": "move", "to": [15.0, 11.0], "crouch": true},
+    {"op": "wait", "s": 0.5},
+    {"op": "move", "to": [19.5, 10.5], "crouch": false},
+    {"op": "move", "to": [19.5, 6.5]},
+    {"op": "move", "to": [14.5, 6.5]},
+    {"op": "hide"},
+    {"op": "wait_guard_away", "guard": "guard_1", "tiles": 6},
+    {"op": "unhide"},
+    {"op": "move", "to": [1.5, 6.5]},
+    {"op": "move", "to": [1.5, 3.5]},
+    {"op": "move", "to": [10.5, 2.5]},
+    {"op": "move", "to": [13.0, 2.0], "crouch": true},
+    {"op": "wait", "s": 0.5},
+    {"op": "move", "to": [16.0, 2.5], "crouch": false},
+    {"op": "move", "to": [17.0, 3.0], "crouch": true},
+    {"op": "wait", "s": 0.5},
+    {"op": "move", "to": [20.5, 2.5], "crouch": false}
+  ]
+}

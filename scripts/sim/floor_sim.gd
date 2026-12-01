@@ -20,15 +20,23 @@ var hidden: bool = false
 ## Tile of the locker the player is in while hidden.
 var locker_tile: Vector2i = Vector2i.ZERO
 var feeds: Array[CodecFeed] = []
+var guards: Array[GuardSim] = []
+## Per junction in `def.junctions`: true once its box has been used up.
+var junction_spent: Array[bool] = []
 var alarm: float = 0.0
 var peak_alarm: float = 0.0
 ## Number of detection passes run so far; views refresh when it changes.
 var detections: int = 0
+## The FAILED event once the floor has been lost, for result screens.
+var failure: SimEvent = null
 
 var _seen_ticks: PackedInt32Array = PackedInt32Array()
 var _since_alert_ticks: PackedInt32Array = PackedInt32Array()
 var _unseen_ticks: int = 1 << 30
 var _entry_tile: Vector2i = Vector2i.ZERO
+var _exit_requested: bool = false
+var _sabotage_junction: int = -1
+var _sabotage_ticks: int = 0
 
 
 func _init(floor_def: FloorDef, floor_balance: Balance) -> void:
@@ -38,6 +46,10 @@ func _init(floor_def: FloorDef, floor_balance: Balance) -> void:
 	pos = FloorGrid.tile_center(grid.spawn_tile)
 	for camera in def.cameras:
 		feeds.append(CodecFeed.new(camera, grid, balance))
+	for guard in def.guards:
+		guards.append(GuardSim.new(guard, grid, balance))
+	junction_spent.resize(def.junctions.size())
+	junction_spent.fill(false)
 	_seen_ticks.resize(feeds.size())
 	_since_alert_ticks.resize(feeds.size())
 
@@ -59,29 +71,44 @@ func step(input: SimInput) -> Array[SimEvent]:
 	if not hidden:
 		_update_posture(input.crouch)
 		_move(input.move)
-	if hide_changed or tick % _detect_period() == 0:
+	var feed_changed := _update_sabotage(input, events)
+	for guard in guards:
+		guard.step()
+	if hide_changed or feed_changed or tick % _detect_period() == 0:
 		_detect(events)
+	var before := events.size()
 	_update_alarm(events)
+	for i in range(before, events.size()):
+		if events[i].type == SimEvent.Type.ALERT:
+			_dispatch_alert(events[i], events)
+	_update_flow(events)
 	tick += 1
 	return events
 
 
 ## Enters or leaves a locker on an interact press. Returns true when the hidden state changed.
+## Leaving waits while a guard stands on the entry tile; the request stays live until then.
 func _update_hiding(input: SimInput, events: Array[SimEvent]) -> bool:
-	if not input.interact_pressed:
-		return false
 	var event := SimEvent.new()
 	if hidden:
+		if input.interact_pressed:
+			_exit_requested = true
+		if not _exit_requested or _guard_overlaps(FloorGrid.tile_center(_entry_tile), player_half()):
+			return false
+		_exit_requested = false
 		hidden = false
 		pos = FloorGrid.tile_center(_entry_tile)
 		event.type = SimEvent.Type.UNHIDE
 	else:
-		var tile := _locker_in_range()
+		if not input.interact_pressed or _prop_in_range(FloorGrid.Prop.JUNCTION).x >= 0:
+			return false
+		var tile := _prop_in_range(FloorGrid.Prop.LOCKER)
 		if tile.x < 0:
 			return false
 		_entry_tile = Vector2i(floori(pos.x / FloorGrid.TILE), floori(pos.y / FloorGrid.TILE))
 		locker_tile = tile
 		hidden = true
+		_exit_requested = false
 		pos = FloorGrid.tile_center(tile)
 		event.type = SimEvent.Type.HIDE
 	event.point = pos
@@ -89,8 +116,16 @@ func _update_hiding(input: SimInput, events: Array[SimEvent]) -> bool:
 	return true
 
 
-## Nearest locker tile whose edge is within interact_range of the player's body, or (-1, -1).
-func _locker_in_range() -> Vector2i:
+func _guard_overlaps(center: Vector2, half: float) -> bool:
+	for guard in guards:
+		if guard.overlaps(center, half):
+			return true
+	return false
+
+
+## Nearest prop tile of `kind` whose edge is within interact_range of the player's body,
+## or (-1, -1). A spent junction box is not interactive.
+func _prop_in_range(kind: int) -> Vector2i:
 	var tile := float(FloorGrid.TILE)
 	var half := player_half()
 	var reach := half + balance.interact_range
@@ -98,7 +133,9 @@ func _locker_in_range() -> Vector2i:
 	var best_distance := INF
 	for ty in range(floori((pos.y - reach) / tile), floori((pos.y + reach) / tile) + 1):
 		for tx in range(floori((pos.x - reach) / tile), floori((pos.x + reach) / tile) + 1):
-			if not grid.in_bounds(tx, ty) or grid.prop_at(tx, ty) != FloorGrid.Prop.LOCKER:
+			if not grid.in_bounds(tx, ty) or grid.prop_at(tx, ty) != kind:
+				continue
+			if kind == FloorGrid.Prop.JUNCTION and grid.spent.has(Vector2i(tx, ty)):
 				continue
 			var gap_x := maxf(maxf(tx * tile - (pos.x + half), (pos.x - half) - (tx + 1) * tile), 0.0)
 			var gap_y := maxf(maxf(ty * tile - (pos.y + half), (pos.y - half) - (ty + 1) * tile), 0.0)
@@ -173,7 +210,7 @@ func _update_alarm(events: Array[SimEvent]) -> void:
 	if alarm >= balance.alarm_max:
 		alarm = balance.alarm_max
 		outcome = Outcome.FAILED_ALARM
-		events.append(_failed_event(_strongest_feed()))
+		events.append(_failed_event("alarm", _strongest_feed()))
 
 
 func _alert_event(feed: CodecFeed) -> SimEvent:
@@ -185,23 +222,26 @@ func _alert_event(feed: CodecFeed) -> SimEvent:
 	return event
 
 
-func _failed_event(feed: CodecFeed) -> SimEvent:
+func _failed_event(reason: String, feed: CodecFeed) -> SimEvent:
 	var event := SimEvent.new()
 	event.type = SimEvent.Type.FAILED
-	event.reason = "alarm"
+	event.reason = reason
 	if feed != null:
 		event.camera_id = feed.id
-		event.block = feed.max_block
-		event.block_rect = block_world_rect(feed, feed.max_block)
 		event.frame_rgb = feed.display_rgb.duplicate()
 		event.frame_size = Vector2i(feed.width, feed.height)
+		if feed.max_block.x >= 0:
+			event.block = feed.max_block
+			event.block_rect = block_world_rect(feed, feed.max_block)
+	failure = event
 	return event
 
 
+## The camera with the highest signal, or null when none is above zero.
 func _strongest_feed() -> CodecFeed:
 	var best: CodecFeed = null
 	for feed in feeds:
-		if best == null or feed.signal_value > best.signal_value:
+		if feed.signal_value > 0.0 and (best == null or feed.signal_value > best.signal_value):
 			best = feed
 	return best
 
@@ -214,6 +254,136 @@ func block_world_rect(feed: CodecFeed, block: Vector2i) -> Rect2i:
 
 func block_center(feed: CodecFeed, block: Vector2i) -> Vector2:
 	return Vector2(block_world_rect(feed, block).get_center())
+
+
+## Holding interact beside an unspent junction box sabotages it. Returns true when a
+## camera's codec was rebuilt, so the caller must run a detection pass this tick.
+func _update_sabotage(input: SimInput, events: Array[SimEvent]) -> bool:
+	var target := -1
+	if input.interact_held and not hidden:
+		target = _junction_index(_prop_in_range(FloorGrid.Prop.JUNCTION))
+	var rebuilt := false
+	if target != _sabotage_junction:
+		if _sabotage_junction >= 0:
+			var previous := _feed_by_id(def.junctions[_sabotage_junction].camera)
+			previous.rebuild_background(previous.base_quality)
+		if target >= 0:
+			_feed_by_id(def.junctions[target].camera).rebuild_background(balance.quality_diagnostic)
+		_sabotage_junction = target
+		_sabotage_ticks = 0
+		rebuilt = true
+	if target < 0:
+		return rebuilt
+	_sabotage_ticks += 1
+	var progress := SimEvent.new()
+	progress.type = SimEvent.Type.SABOTAGE_PROGRESS
+	progress.jbox_id = def.junctions[target].id
+	progress.value = sabotage_fraction()
+	events.append(progress)
+	if _sabotage_ticks >= _ticks(balance.sabotage_time):
+		events.append(_complete_sabotage(target))
+		rebuilt = true
+	return rebuilt
+
+
+## Fraction (0-1) of the current sabotage hold, or 0 when none is in progress.
+func sabotage_fraction() -> float:
+	if _sabotage_junction < 0:
+		return 0.0
+	return minf(float(_sabotage_ticks) / _ticks(balance.sabotage_time), 1.0)
+
+
+## Tile of the junction box being worked on, or (-1, -1).
+func sabotage_tile() -> Vector2i:
+	if _sabotage_junction < 0:
+		return Vector2i(-1, -1)
+	return def.junctions[_sabotage_junction].tile
+
+
+func _complete_sabotage(index: int) -> SimEvent:
+	var junction := def.junctions[index]
+	var target := _feed_by_id(junction.camera)
+	target.base_quality = maxi(target.base_quality - balance.sabotage_step, balance.quality_min)
+	junction_spent[index] = true
+	grid.spent[junction.tile] = true
+	var tile_raster := Rect2i(junction.tile * FloorGrid.RASTER_PER_TILE, Vector2i.ONE * FloorGrid.RASTER_PER_TILE)
+	for feed in feeds:
+		if feed == target:
+			feed.rebuild_background(feed.base_quality)
+		elif tile_raster.intersects(Rect2i(feed.origin, Vector2i(feed.width, feed.height))):
+			feed.rebuild_background(feed.quality)
+	_sabotage_junction = -1
+	_sabotage_ticks = 0
+	var event := SimEvent.new()
+	event.type = SimEvent.Type.SABOTAGE_DONE
+	event.jbox_id = junction.id
+	event.camera_id = junction.camera
+	event.value = target.base_quality
+	return event
+
+
+func _junction_index(tile: Vector2i) -> int:
+	if tile.x < 0:
+		return -1
+	for i in def.junctions.size():
+		if def.junctions[i].tile == tile:
+			return i
+	return -1
+
+
+func _feed_by_id(camera_id: String) -> CodecFeed:
+	for feed in feeds:
+		if feed.id == camera_id:
+			return feed
+	return null
+
+
+## Sends one guard to an alert: the guard already responding if there is one, otherwise
+## the nearest by tile path.
+func _dispatch_alert(alert: SimEvent, events: Array[SimEvent]) -> void:
+	var target := Pathfinder.nearest_walkable(grid, alert.point)
+	if target.x < 0:
+		return
+	var chosen: GuardSim = null
+	var chosen_length := 1 << 30
+	for pass_responding in [true, false]:
+		for guard in guards:
+			if guard.is_responding() != pass_responding:
+				continue
+			var length := guard.path_length_to(target)
+			if length >= 0 and length < chosen_length:
+				chosen = guard
+				chosen_length = length
+		if chosen != null:
+			break
+	if chosen == null or not chosen.respond_to(target):
+		return
+	var event := SimEvent.new()
+	event.type = SimEvent.Type.GUARD_RESPOND
+	event.guard_id = chosen.id
+	event.camera_id = alert.camera_id
+	event.point = alert.point
+	events.append(event)
+
+
+## Clears the floor on the exit tile; a guard touching an exposed player fails it.
+func _update_flow(events: Array[SimEvent]) -> void:
+	if outcome != Outcome.RUNNING or hidden:
+		return
+	if Vector2i(floori(pos.x / FloorGrid.TILE), floori(pos.y / FloorGrid.TILE)) == grid.exit_tile:
+		outcome = Outcome.CLEARED
+		var cleared := SimEvent.new()
+		cleared.type = SimEvent.Type.CLEARED
+		cleared.value = time_seconds()
+		events.append(cleared)
+		return
+	for guard in guards:
+		if guard.overlaps(pos, player_half()):
+			outcome = Outcome.FAILED_CAUGHT
+			var caught := _failed_event("caught", _strongest_feed())
+			caught.guard_id = guard.id
+			events.append(caught)
+			return
 
 
 func _update_posture(want_crouch: bool) -> void:

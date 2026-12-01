@@ -19,6 +19,7 @@ const DIM_TEXT_COLOR := Color8(130, 136, 150)
 const FILL_COLOR := Color8(150, 170, 200)
 const ALERT_PIP_MS := 400
 const LABEL_BLINK_MS := 250
+const FAIL_OUTLINE_WIDTH := 3.0
 
 var feed: CodecFeed
 ## The picture last uploaded to the texture.
@@ -26,6 +27,8 @@ var last_image: Image
 ## One CodecFeed.Verdict per luma block for the last refresh.
 var overlay_verdicts: PackedByteArray = PackedByteArray()
 var overlay_on: bool = true
+## Luma block (camera-local) outlined after the floor was lost on this camera, or (-1, -1).
+var fail_block: Vector2i = Vector2i(-1, -1)
 
 var _sprite: Sprite2D
 var _overlay: OverlayLayer
@@ -73,6 +76,10 @@ func refresh() -> void:
 	overlay_verdicts = feed.block_verdicts()
 
 
+func show_failure(block: Vector2i) -> void:
+	fail_block = block
+
+
 func flash_alert() -> void:
 	_pip_until_ms = Time.get_ticks_msec() + ALERT_PIP_MS
 
@@ -116,8 +123,14 @@ func _draw_side_text() -> void:
 
 ## Paints the verdict tints; called from the overlay layer's draw callback.
 func paint_overlay(canvas: CanvasItem) -> void:
-	if not overlay_on:
-		return
+	if overlay_on:
+		_paint_verdicts(canvas)
+	if fail_block.x >= 0:
+		var box := Rect2(_origin + Vector2(fail_block * BLOCK_PX), Vector2(BLOCK_PX, BLOCK_PX))
+		canvas.draw_rect(box, Color.WHITE, false, FAIL_OUTLINE_WIDTH)
+
+
+func _paint_verdicts(canvas: CanvasItem) -> void:
 	var blocks_x := feed.blocks_x()
 	for i in overlay_verdicts.size():
 		var verdict := overlay_verdicts[i]

@@ -11,6 +11,8 @@ var monitors: Array[MonitorPanel] = []
 
 var _view: WorldView
 var _hud: Hud
+var _pause: PauseMenu
+var _result: ResultScreen
 var _seen_detections: int = -1
 
 
@@ -19,10 +21,18 @@ func _ready() -> void:
 	add_child(_hud)
 	_view = WorldView.new()
 	add_child(_view)
+	_pause = PauseMenu.new()
+	_pause.restart_requested.connect(_build_sim)
+	add_child(_pause)
 	_build_sim()
+	if GameFlow.capture_setup.get("pause", false):
+		_pause.open()
 
 
 func _build_sim() -> void:
+	if _result != null:
+		_result.queue_free()
+		_result = null
 	for monitor in monitors:
 		monitor.queue_free()
 	monitors.clear()
@@ -42,9 +52,13 @@ func _build_sim() -> void:
 	_seen_detections = -1
 	_sync_views()
 	GameFlow.apply_capture_setup(sim)
+	_sync_views()
+	_show_result_if_finished()
 
 
 func _physics_process(_delta: float) -> void:
+	if not GameFlow.capture_setup.is_empty():
+		return
 	var input := _read_input()
 	if input.restart:
 		_build_sim()
@@ -54,6 +68,27 @@ func _physics_process(_delta: float) -> void:
 		if event.type == SimEvent.Type.ALERT:
 			_monitor_for(event.camera_id).flash_alert()
 	_sync_views()
+	_show_result_if_finished()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("pause") and sim.outcome == FloorSim.Outcome.RUNNING:
+		get_viewport().set_input_as_handled()
+		_pause.open()
+
+
+## Freezes the failing monitor and opens the result screen the first time the floor ends.
+func _show_result_if_finished() -> void:
+	if sim.outcome == FloorSim.Outcome.RUNNING or _result != null:
+		return
+	if sim.failure != null and sim.failure.camera_id != "":
+		_monitor_for(sim.failure.camera_id).show_failure(sim.failure.block)
+	var next_id := GameFlow.next_floor_id(sim.def.id)
+	_result = ResultScreen.new(sim, next_id != "")
+	_result.retry_requested.connect(_build_sim)
+	_result.next_requested.connect(GameFlow.start_floor.bind(next_id))
+	_result.floor_select_requested.connect(GameFlow.open_floor_select)
+	add_child(_result)
 
 
 func _process(_delta: float) -> void:

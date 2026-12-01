@@ -18,6 +18,7 @@ func run() -> void:
 	_check_movement_ignored()
 	_check_exit_tile()
 	_check_range()
+	_check_exit_waits_for_guard()
 
 
 func _make_sim() -> FloorSim:
@@ -96,3 +97,25 @@ func _check_range() -> void:
 	sim.pos = Vector2(LOCKER.x * 32 - 10 - sim.balance.interact_range + 0.5, LOCKER.y * 32 + 16)
 	_press(sim)
 	check(sim.hidden, "entering works just inside interact_range")
+
+
+func _check_exit_waits_for_guard() -> void:
+	var cameras := [{"id": "cam_a", "rect": [4, 1, 6, 4], "quality": 45}]
+	var guards := [{"id": "guard_1", "waypoints": [[1, 5], [12, 5]]}]
+	var def := FloorLoader.parse_dict({"id": "t", "rows": ROWS, "cameras": cameras, "guards": guards})
+	var sim := FloorSim.new(def, Balance.new())
+	sim.pos = Vector2(LOCKER.x * 32 - 10 - 2, LOCKER.y * 32 + 16)
+	var entry := Vector2i(floori(sim.pos.x / 32.0), floori(sim.pos.y / 32.0))
+	_press(sim)
+	check(sim.hidden, "setup: the player is in the locker")
+	var guard := sim.guards[0]
+	guard.pos = FloorGrid.tile_center(entry)
+	_press(sim)
+	for i in 30:
+		guard.pos = FloorGrid.tile_center(entry)
+		_idle(sim, 1)
+	check(sim.hidden, "leaving waits while a guard stands on the entry tile")
+	guard.pos = FloorGrid.tile_center(entry + Vector2i(0, 2))
+	_idle(sim, 1)
+	check(not sim.hidden, "the pending exit completes once the tile is free")
+	check_eq(sim.pos, FloorGrid.tile_center(entry), "the delayed exit still returns to the entry tile")
