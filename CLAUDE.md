@@ -83,8 +83,9 @@ the owner. Read it only if a decision's rationale is unclear.
 - Git: commit at meaningful milestones (at least once per completed phase) with a single
   short subject line. No body, no Co-Authored-By trailer. Never commit `idea.md`, planning
   docs outside `docs/`, or `.orch/`. The remote is `origin`
-  (github.com/robosnake92/Lossy, public); the `gh-pages` branch serves the Web export at
-  https://robosnake92.github.io/Lossy/. Push only when the owner explicitly asks.
+  (github.com/robosnake92/Lossy, public). Every push to `master` redeploys the Web export
+  to https://robosnake92.github.io/Lossy/ through GitHub Actions. Push only when the owner
+  explicitly asks.
 - Keep `idea.md` ("Current State", "Next Steps", "Known Issues") updated as work lands, with
   the `Last updated` date. A future session must be able to pick up from it cold.
 - If a doc is wrong or out of date with what you built, fix the doc in the same change.

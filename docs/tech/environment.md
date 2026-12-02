@@ -92,6 +92,8 @@ here.
     copy whose `index.html` has `"args":["--audio-driver","Dummy"]` in `GODOT_CONFIG`; the
     dummy driver logs harmless "doesn't support sample playback" warnings. Verified
     2026-12-01 in headless Chromium (WebGL 2.0): title and Lobby render, the codec detects.
-19. **Deploy:** the Web export is served by GitHub Pages from the `gh-pages` branch
-    (https://robosnake92.github.io/Lossy/). That branch holds only the export plus
-    `.nojekyll`; re-export, replace its contents, commit and push when the owner asks.
+19. **Deploy:** `.github/workflows/deploy-web.yml` runs on every push to `master` (and by
+    hand via `workflow_dispatch`): it downloads Godot and the export templates (checksummed,
+    cached per version), runs `./check.sh`, exports the "Web" preset and deploys it to
+    GitHub Pages at https://robosnake92.github.io/Lossy/. A failing check blocks the deploy.
+    When upgrading Godot, bump `GODOT_VERSION` in the workflow too.
