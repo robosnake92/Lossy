@@ -68,5 +68,6 @@ common/physics_ticks_per_second=60
 [rendering]
 
 renderer/rendering_method="forward_plus"
+renderer/rendering_method.web="gl_compatibility"
 viewport/hdr_2d=false
 environment/defaults/default_clear_color=Color(0.0549, 0.0627, 0.0863, 1)

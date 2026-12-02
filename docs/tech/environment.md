@@ -51,7 +51,8 @@ here.
    then read the viewport texture). That's the pattern `DebugCapture` uses. The verdict sheet
    tool builds its image on the CPU (`Image.blit_rect`) and doesn't need rendering at all,
    so it may run `--headless`.
-6. **Renderer:** Forward+ only (see above). Don't switch to Compatibility.
+6. **Renderer:** Forward+ only on desktop (see above). Don't switch to Compatibility. The Web
+   export uses Compatibility through the `rendering_method.web` override.
 7. **The editor is never required.** `project.godot` and `.tscn` files are written by hand.
    `--headless --import` generates `.godot/`.
 8. **Autoloads in `-s` scripts:** a script run with `-s` compiles before autoloads exist, so
@@ -85,3 +86,12 @@ here.
   and `https://raw.githubusercontent.com/google/fonts/main/ofl/spacemono/{SpaceMono-Regular.ttf,SpaceMono-Bold.ttf,OFL.txt}`.
 - Nothing else: no third-party assets, addons or plugins. Export templates are already
   installed.
+18. **Web export:** `godot --headless --audio-driver Dummy --export-release "Web" export/web/index.html`.
+    The preset uses the no-threads template (`variant/thread_support=false`), because GitHub
+    Pages can't send the COOP/COEP headers a threaded build needs. To test silently, serve a
+    copy whose `index.html` has `"args":["--audio-driver","Dummy"]` in `GODOT_CONFIG`; the
+    dummy driver logs harmless "doesn't support sample playback" warnings. Verified
+    2026-12-01 in headless Chromium (WebGL 2.0): title and Lobby render, the codec detects.
+19. **Deploy:** the Web export is served by GitHub Pages from the `gh-pages` branch
+    (https://robosnake92.github.io/Lossy/). That branch holds only the export plus
+    `.nojekyll`; re-export, replace its contents, commit and push when the owner asks.

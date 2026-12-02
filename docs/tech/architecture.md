@@ -3,8 +3,9 @@
 ## Stack
 - **Godot 4.7.2** (4.7.2.stable verified on the dev machine; see `environment.md`), **2D**.
 - Renderer: **Forward+**. The Compatibility renderer produced blank viewport captures on
-  this machine (verified 2026-11-30), so it isn't used. HDR 2D stays **off**, so captures are
-  plain 8-bit sRGB.
+  this machine (verified 2026-11-30), so it isn't used on desktop. The Web export overrides it
+  with `rendering_method.web="gl_compatibility"`, because browsers can't run Forward+. HDR 2D
+  stays **off**, so captures are plain 8-bit sRGB.
 - **GDScript, statically typed** throughout. No addons, no GDExtension, no C#.
 - Window 1280×720, stretch mode `canvas_items`, aspect `keep`. Target: 60 fps on this machine.
 - Physics engine unused. Movement and collision are in the node-free sim.
@@ -12,7 +13,7 @@
 ## Project layout
 ```
 project.godot                 # hand-written; input actions from the GDD controls table
-export_presets.cfg            # "Linux" preset → export/linux/lossy.x86_64
+export_presets.cfg            # "Linux" → export/linux/lossy.x86_64; "Web" → export/web/index.html
 check.sh                      # import + headless tests; non-zero on failure or script error
 default_bus_layout.tres       # Master, SFX, Music
 data/
